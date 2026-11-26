@@ -3,7 +3,10 @@
 
 import { isValidISO, nextDue, toISO, todayISO, dayHeading } from './dates.js';
 
-export const STORAGE_KEY = 'feito:v1';
+export const STORAGE_KEY = 'done:v1';
+// The app was first called "Feito". Its data is migrated once from this key (see load()).
+export const LEGACY_STORAGE_KEY = 'feito:v1';
+const LEGACY_INBOX_NAMES = ['Entrada', 'Inbox'];
 export const SCHEMA_VERSION = 1;
 export const COLORS = ['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'violet'];
 export const REPEATS = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'];
@@ -22,7 +25,7 @@ export function uid() {
 export function createDefaultState() {
   return {
     version: SCHEMA_VERSION,
-    lists: [{ id: INBOX_ID, name: 'Inbox', color: 'slate' }],
+    lists: [{ id: INBOX_ID, name: 'Tasks', color: 'slate' }],
     tasks: [],
     settings: { theme: 'system', lastExport: null, showDone: false, view: 'today' },
   };
@@ -119,7 +122,7 @@ export function load(storage = globalThis.localStorage) {
   } catch {
     return { state: createDefaultState(), error: 'unavailable' };
   }
-  if (raw == null) return { state: createDefaultState(), error: null };
+  if (raw == null) return loadLegacy(storage);
   try {
     return { state: sanitizeState(JSON.parse(raw)), error: null };
   } catch {
@@ -130,6 +133,22 @@ export function load(storage = globalThis.localStorage) {
       /* storage full: nothing more we can do */
     }
     return { state: createDefaultState(), error: 'corrupt' };
+  }
+}
+
+// One-time migration from the old "Feito" key. The old key is left untouched as a safety copy;
+// the next save writes the data under the new key. The default list gets its new name, unless
+// the user had renamed it.
+function loadLegacy(storage) {
+  try {
+    const raw = storage.getItem(LEGACY_STORAGE_KEY);
+    if (raw == null) return { state: createDefaultState(), error: null };
+    const state = sanitizeState(JSON.parse(raw));
+    const inbox = state.lists.find((l) => l.id === INBOX_ID);
+    if (LEGACY_INBOX_NAMES.includes(inbox.name)) inbox.name = 'Tasks';
+    return { state, error: null, migrated: true };
+  } catch {
+    return { state: createDefaultState(), error: null };
   }
 }
 

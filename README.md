@@ -1,4 +1,4 @@
-# Feito
+# Done
 
 A fast, private to-do app that runs in the browser. No account, no server, no tracking.
 Works offline and can be installed on a phone or a laptop (PWA).
@@ -51,7 +51,8 @@ After a deploy, the service worker serves the old version once and the new one o
 
 ## Data and privacy
 
-- Tasks live only in the browser's `localStorage` on each device. Nothing is sent anywhere.
+- Tasks live only in the browser's `localStorage` (key `done:v1`) on each device. Nothing is sent anywhere.
+- Data from the app's former name "Feito" (key `feito:v1`) is migrated automatically on first start.
 - There is no sync between devices. Use export / import to move data.
 - Clearing site data deletes the tasks. Export a backup regularly.
 - On iPhone, Safari may delete data of websites you have not opened for 7 days. **Add the app to

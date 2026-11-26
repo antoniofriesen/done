@@ -72,7 +72,7 @@ test('sanitizeState drops unknown fields, fixes invalid values and restores the 
     ],
     settings: { theme: 'hacker' },
   });
-  eq(clean.lists.map((l) => [l.id, l.name, l.color]), [['inbox', 'Inbox', 'slate'], ['w', 'Work', 'slate']]);
+  eq(clean.lists.map((l) => [l.id, l.name, l.color]), [['inbox', 'Tasks', 'slate'], ['w', 'Work', 'slate']]);
   eq(clean.tasks.length, 1);
   const t = clean.tasks[0];
   eq([t.title, t.priority, t.due, t.listId, t.steps, 'extra' in t, typeof t.completedAt], ['Hi', 0, null, 'inbox', [], false, 'number']);
@@ -97,6 +97,31 @@ test('load keeps a copy of corrupt data instead of losing it', () => {
   eq(error, 'corrupt');
   eq(state.tasks, []);
   ok([...storage.data.keys()].some((k) => k.startsWith(`${S.STORAGE_KEY}:corrupt:`)), 'backup key missing');
+});
+
+test('load migrates data from the old Feito key once and renames the default list', () => {
+  const old = S.createDefaultState();
+  old.lists[0].name = 'Entrada';
+  S.addList(old, { name: 'Work' });
+  S.addTask(old, { title: 'Kept' });
+  const storage = fakeStorage({ [S.LEGACY_STORAGE_KEY]: JSON.stringify(old) });
+  const { state, migrated } = S.load(storage);
+  eq([migrated, state.lists.map((l) => l.name), state.tasks.map((t) => t.title)], [true, ['Tasks', 'Work'], ['Kept']]);
+  ok(storage.getItem(S.LEGACY_STORAGE_KEY), 'old key kept as a safety copy');
+});
+
+test('migration keeps a default list name the user chose', () => {
+  const old = S.createDefaultState();
+  old.lists[0].name = 'Personal';
+  const { state } = S.load(fakeStorage({ [S.LEGACY_STORAGE_KEY]: JSON.stringify(old) }));
+  eq(state.lists[0].name, 'Personal');
+});
+
+test('new key wins over the old key', () => {
+  const current = S.createDefaultState();
+  S.addTask(current, { title: 'New' });
+  const storage = fakeStorage({ [S.STORAGE_KEY]: JSON.stringify(current), [S.LEGACY_STORAGE_KEY]: JSON.stringify(S.createDefaultState()) });
+  eq(S.load(storage).state.tasks.map((t) => t.title), ['New']);
 });
 
 test('save and load round-trip', () => {
@@ -201,6 +226,7 @@ async function until(fn, label, timeout = 3000) {
 
 test('e2e: add, XSS-safe render, complete, undo, steps, persistence', async () => {
   localStorage.removeItem(S.STORAGE_KEY);
+  localStorage.removeItem(S.LEGACY_STORAGE_KEY);
   const frame = document.getElementById('app');
   frame.src = '../index.html';
   const doc = await until(() => frame.contentDocument?.querySelector('#smartNav li') && frame.contentDocument, 'app loaded');

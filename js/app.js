@@ -1,4 +1,4 @@
-// UI layer. Security rule: user text is only ever inserted with textContent / text nodes,
+// Done – UI layer. Security rule: user text is only ever inserted with textContent / text nodes,
 // never with innerHTML, so a task title like "<img onerror=...>" stays plain text (no XSS).
 
 import * as S from './store.js';
@@ -150,7 +150,7 @@ function renderHeader(today, count) {
 
   els.viewTitle.textContent = title;
   els.viewSubtitle.textContent = subtitle;
-  document.title = `${title} · Feito`;
+  document.title = `${title} · Done`;
 
   const actions = [];
   if (!ui.query && list) {
@@ -633,7 +633,7 @@ els.exportBtn.addEventListener('click', () => {
   state.settings.lastExport = Date.now();
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const link = h('a', { href: url, download: `feito-backup-${todayISO()}.json` });
+  const link = h('a', { href: url, download: `done-backup-${todayISO()}.json` });
   document.body.append(link);
   link.click();
   link.remove();
@@ -726,6 +726,7 @@ resetComposer();
 render();
 
 if (loaded.error === 'corrupt') toast('Saved data was unreadable. A copy was kept and the app started fresh.');
+if (loaded.migrated) S.save(state); // finish the one-time migration from the old key
 if (loaded.error === 'unavailable') toast('Browser storage is blocked. Your tasks will not be saved.');
 
 // Another tab changed the data: reload it.

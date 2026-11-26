@@ -3,7 +3,7 @@
 // fetch a fresh copy in the background. A new deploy is therefore visible on the second load.
 // Only the app's own files are cached; task data lives in localStorage, never here.
 
-const CACHE = 'feito-v1';
+const CACHE = 'done-v1';
 const ASSETS = [
   './',
   './index.html',
