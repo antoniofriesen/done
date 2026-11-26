@@ -1,0 +1,256 @@
+// Minimal test runner without dependencies. Unit tests for the data layer, then an end-to-end
+// test that drives the real app in an iframe (same origin, so it shares localStorage).
+
+import * as S from '../js/store.js';
+import { addMonths, isValidISO, nextDue, dueLabel } from '../js/dates.js';
+
+const results = [];
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+function eq(actual, expected, label = '') {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  if (a !== e) throw new Error(`${label} expected ${e}, got ${a}`);
+}
+function ok(value, label = 'expected truthy') {
+  if (!value) throw new Error(label);
+}
+
+const fakeStorage = (data = {}) => ({
+  data: new Map(Object.entries(data)),
+  getItem(k) {
+    return this.data.has(k) ? this.data.get(k) : null;
+  },
+  setItem(k, v) {
+    this.data.set(k, String(v));
+  },
+});
+
+// ---------- Dates ----------
+
+test('isValidISO accepts real dates and rejects impossible ones', () => {
+  eq([isValidISO('2026-02-28'), isValidISO('2026-02-30'), isValidISO('2026-2-1'), isValidISO(null)], [true, false, false, false]);
+});
+
+test('addMonths clamps to the end of the month', () => {
+  eq(addMonths('2026-01-31', 1), '2026-02-28');
+  eq(addMonths('2028-01-31', 1), '2028-02-29');
+  eq(addMonths('2026-12-15', 1), '2027-01-15');
+});
+
+test('nextDue for weekdays skips the weekend', () => {
+  eq(nextDue('2026-11-27', 'weekdays'), '2026-11-30'); // Friday -> Monday
+});
+
+test('dueLabel uses relative words', () => {
+  eq([dueLabel('2026-11-26', '2026-11-26'), dueLabel('2026-11-27', '2026-11-26'), dueLabel('2026-11-25', '2026-11-26')], ['Hoje', 'Amanhã', 'Ontem']);
+});
+
+// ---------- Validation ----------
+
+test('sanitizeState rejects wrong shapes and versions', () => {
+  for (const bad of [null, [], 'x', { version: 1 }, { version: 2, lists: [], tasks: [] }]) {
+    let threw = false;
+    try {
+      S.sanitizeState(bad);
+    } catch {
+      threw = true;
+    }
+    ok(threw, `should reject ${JSON.stringify(bad)}`);
+  }
+});
+
+test('sanitizeState drops unknown fields, fixes invalid values and restores the inbox', () => {
+  const clean = S.sanitizeState({
+    version: 1,
+    lists: [{ id: 'w', name: '  Work  ', color: 'neon', evil: '<script>' }],
+    tasks: [
+      { id: 't1', title: ' Hi ', priority: 9, due: '2026-13-01', listId: 'missing', done: true, steps: 'no', extra: 1 },
+      { id: 't1', title: 'duplicate id' },
+      { id: 't2', title: '   ' },
+    ],
+    settings: { theme: 'hacker' },
+  });
+  eq(clean.lists.map((l) => [l.id, l.name, l.color]), [['inbox', 'Entrada', 'slate'], ['w', 'Work', 'slate']]);
+  eq(clean.tasks.length, 1);
+  const t = clean.tasks[0];
+  eq([t.title, t.priority, t.due, t.listId, t.steps, 'extra' in t, typeof t.completedAt], ['Hi', 0, null, 'inbox', [], false, 'number']);
+  eq(clean.settings.theme, 'system');
+});
+
+test('sanitizeState enforces size limits', () => {
+  let threw = false;
+  try {
+    S.sanitizeState({ version: 1, lists: [], tasks: new Array(S.LIMITS.tasks + 1).fill({}) });
+  } catch {
+    threw = true;
+  }
+  ok(threw);
+});
+
+// ---------- Persistence ----------
+
+test('load keeps a copy of corrupt data instead of losing it', () => {
+  const storage = fakeStorage({ [S.STORAGE_KEY]: '{broken' });
+  const { state, error } = S.load(storage);
+  eq(error, 'corrupt');
+  eq(state.tasks, []);
+  ok([...storage.data.keys()].some((k) => k.startsWith(`${S.STORAGE_KEY}:corrupt:`)), 'backup key missing');
+});
+
+test('save and load round-trip', () => {
+  const storage = fakeStorage();
+  const state = S.createDefaultState();
+  S.addTask(state, { title: 'Milk', due: '2026-11-26', priority: 2 });
+  ok(S.save(state, storage));
+  eq(S.load(storage).state, state);
+});
+
+test('save reports failure when storage throws', () => {
+  const state = S.createDefaultState();
+  eq(S.save(state, { setItem() { throw new Error('quota'); } }), false);
+});
+
+// ---------- Operations ----------
+
+test('updateTask ignores an empty title and invalid values', () => {
+  const state = S.createDefaultState();
+  const t = S.addTask(state, { title: 'A' });
+  S.updateTask(state, t.id, { title: '  ', priority: 7, listId: 'nope', due: 'tomorrow' });
+  eq([t.title, t.priority, t.listId, t.due], ['A', 0, 'inbox', null]);
+});
+
+test('completing a recurring task creates the next occurrence in the future', () => {
+  const state = S.createDefaultState();
+  const t = S.addTask(state, { title: 'Gym', due: '2026-11-20' });
+  S.updateTask(state, t.id, { repeat: 'daily' });
+  S.addStep(state, t.id, 'Warm up');
+  t.steps[0].done = true;
+  const { next } = S.toggleTask(state, t.id, { today: '2026-11-26' });
+  eq([t.done, t.repeat, next.due, next.repeat, next.done, next.steps[0].done], [true, null, '2026-11-27', 'daily', false, false]);
+  eq(state.tasks.length, 2);
+});
+
+test('reopening a completed task clears completedAt', () => {
+  const state = S.createDefaultState();
+  const t = S.addTask(state, { title: 'A' });
+  S.toggleTask(state, t.id);
+  S.toggleTask(state, t.id);
+  eq([t.done, t.completedAt], [false, null]);
+});
+
+test('updateStep with an empty title removes the step', () => {
+  const state = S.createDefaultState();
+  const t = S.addTask(state, { title: 'A' });
+  const s = S.addStep(state, t.id, 'one');
+  S.updateStep(state, t.id, s.id, { title: '' });
+  eq(t.steps, []);
+});
+
+test('deleteList removes its tasks and never deletes the inbox', () => {
+  const state = S.createDefaultState();
+  const list = S.addList(state, { name: 'Work', color: 'blue' });
+  S.addTask(state, { title: 'A', listId: list.id });
+  S.addTask(state, { title: 'B' });
+  eq(S.deleteList(state, S.INBOX_ID), false);
+  eq(S.deleteList(state, list.id), true);
+  eq(state.tasks.map((t) => t.title), ['B']);
+});
+
+// ---------- Views ----------
+
+test('today view separates overdue, sorts by priority and counts correctly', () => {
+  const state = S.createDefaultState();
+  S.addTask(state, { title: 'late', due: '2026-11-20' });
+  S.addTask(state, { title: 'low', due: '2026-11-26', priority: 1 });
+  S.addTask(state, { title: 'high', due: '2026-11-26', priority: 3 });
+  S.addTask(state, { title: 'later', due: '2026-12-01' });
+  S.addTask(state, { title: 'someday' });
+  const groups = S.getGroups(state, 'today', { today: '2026-11-26' });
+  eq(groups.map((g) => [g.key, g.tasks.map((t) => t.title)]), [['overdue', ['late']], ['today', ['high', 'low']], ['done', []]]);
+  const c = S.getCounts(state, '2026-11-26');
+  eq([c.today, c.overdue, c.upcoming, c.all], [3, 1, 1, 5]);
+});
+
+test('search matches title, notes and steps, case-insensitive', () => {
+  const state = S.createDefaultState();
+  const a = S.addTask(state, { title: 'Comprar PÃO' });
+  const b = S.addTask(state, { title: 'Other' });
+  S.updateTask(state, b.id, { notes: 'pão francês' });
+  const c = S.addTask(state, { title: 'Third' });
+  S.addStep(state, c.id, 'pão de queijo');
+  S.addTask(state, { title: 'Unrelated' });
+  const [g] = S.getGroups(state, 'all', { query: 'pão' });
+  eq(g.tasks.map((t) => t.id).sort(), [a.id, b.id, c.id].sort());
+});
+
+// ---------- End to end ----------
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function until(fn, label, timeout = 3000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    const value = fn();
+    if (value) return value;
+    await wait(25);
+  }
+  throw new Error(`timeout: ${label}`);
+}
+
+test('e2e: add, XSS-safe render, complete, undo, steps, persistence', async () => {
+  localStorage.removeItem(S.STORAGE_KEY);
+  const frame = document.getElementById('app');
+  frame.src = '../index.html';
+  const doc = await until(() => frame.contentDocument?.querySelector('#smartNav li') && frame.contentDocument, 'app loaded');
+  const $ = (sel) => doc.querySelector(sel);
+
+  // Add a task whose title is an XSS payload.
+  const payload = '<img src=x onerror="window.top.__xss=1">';
+  $('#newTitle').value = payload;
+  $('#composer').requestSubmit();
+  const item = await until(() => $('.task'), 'task rendered');
+  eq(item.querySelector('.task-title').textContent, payload, 'title shown as text');
+  eq(doc.querySelectorAll('#content img').length, 0, 'no img element created');
+  ok(!window.__xss, 'payload must not execute');
+  ok(localStorage.getItem(S.STORAGE_KEY).includes('onerror'), 'saved to storage');
+
+  // Complete it, then undo via the toast.
+  item.querySelector('.check').click();
+  await until(() => !doc.querySelector('#content .task:not(.is-done)'), 'task completed');
+  await until(() => $('.toast-action'), 'undo toast');
+  $('.toast-action').click();
+  await until(() => doc.querySelector('#content .task:not(.is-done)'), 'undo restored');
+
+  // Open details and add a step with Enter.
+  $('.task-body').click();
+  ok($('#taskDialog').open, 'dialog open');
+  $('#dlgStepNew').value = 'step one';
+  $('#dlgStepNew').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  eq($('#dlgSteps').children.length, 1, 'step added');
+  $('#taskDialog [data-close]').click();
+  ok(!$('#taskDialog').open, 'dialog closed');
+  ok($('.task .task-meta').textContent.includes('0/1'), 'step counter shown');
+
+  // Reload: data is still there.
+  frame.contentWindow.location.reload();
+  await wait(50);
+  const doc2 = await until(() => frame.contentDocument?.querySelector('#content .task') && frame.contentDocument, 'reloaded');
+  eq(doc2.querySelector('.task-title').textContent, payload, 'persisted after reload');
+  localStorage.removeItem(S.STORAGE_KEY);
+});
+
+// ---------- Run ----------
+
+for (const [name, fn] of tests) {
+  try {
+    await fn();
+    results.push(`PASS  ${name}`);
+  } catch (err) {
+    results.push(`FAIL  ${name}\n      ${err.message}`);
+  }
+}
+const failed = results.filter((r) => r.startsWith('FAIL')).length;
+document.getElementById('out').textContent = `${results.join('\n')}\n\n${tests.length - failed}/${tests.length} passed`;
+document.title = failed ? 'FAIL' : 'PASS';
