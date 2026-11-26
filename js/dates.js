@@ -54,35 +54,33 @@ export function nextDue(iso, repeat) {
   }
 }
 
-const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const fmt = (options) => new Intl.DateTimeFormat('pt-BR', options);
+const fmt = (options) => new Intl.DateTimeFormat('en-US', options);
 const F_WEEKDAY = fmt({ weekday: 'long' });
-const F_DAY_MONTH = fmt({ day: 'numeric', month: 'short' });
-const F_DAY_MONTH_YEAR = fmt({ day: 'numeric', month: 'short', year: 'numeric' });
+const F_DAY_MONTH = fmt({ month: 'short', day: 'numeric' });
+const F_DAY_MONTH_YEAR = fmt({ month: 'short', day: 'numeric', year: 'numeric' });
 const F_LONG = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
-const stripDots = (s) => s.replace(/\./g, '');
 
-// Short label for a due date: "Hoje", "Amanhã", "Sexta-feira", "3 de dez".
+// Short label for a due date: "Today", "Tomorrow", "Friday", "Dec 3".
 export function dueLabel(iso, today = todayISO()) {
   const diff = diffDays(today, iso);
-  if (diff === 0) return 'Hoje';
-  if (diff === 1) return 'Amanhã';
-  if (diff === -1) return 'Ontem';
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Tomorrow';
+  if (diff === -1) return 'Yesterday';
   const d = parseISO(iso);
-  if (diff > 1 && diff < 7) return capitalize(F_WEEKDAY.format(d));
+  if (diff > 1 && diff < 7) return F_WEEKDAY.format(d);
   const sameYear = d.getFullYear() === parseISO(today).getFullYear();
-  return stripDots((sameYear ? F_DAY_MONTH : F_DAY_MONTH_YEAR).format(d));
+  return (sameYear ? F_DAY_MONTH : F_DAY_MONTH_YEAR).format(d);
 }
 
-export const longDate = (iso) => capitalize(F_LONG.format(parseISO(iso)));
+export const longDate = (iso) => F_LONG.format(parseISO(iso));
 
 export function dayHeading(iso, today = todayISO()) {
-  return diffDays(today, iso) === 1 ? `Amanhã · ${longDate(iso)}` : longDate(iso);
+  return diffDays(today, iso) === 1 ? `Tomorrow · ${longDate(iso)}` : longDate(iso);
 }
 
 export function daysAgoLabel(ms, today = todayISO()) {
   const days = diffDays(toISO(new Date(ms)), today);
-  if (days <= 0) return 'hoje';
-  if (days === 1) return 'ontem';
-  return `há ${days} dias`;
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  return `${days} days ago`;
 }

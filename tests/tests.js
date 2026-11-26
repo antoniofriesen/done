@@ -44,7 +44,7 @@ test('nextDue for weekdays skips the weekend', () => {
 });
 
 test('dueLabel uses relative words', () => {
-  eq([dueLabel('2026-11-26', '2026-11-26'), dueLabel('2026-11-27', '2026-11-26'), dueLabel('2026-11-25', '2026-11-26')], ['Hoje', 'Amanhã', 'Ontem']);
+  eq([dueLabel('2026-11-26', '2026-11-26'), dueLabel('2026-11-27', '2026-11-26'), dueLabel('2026-11-25', '2026-11-26')], ['Today', 'Tomorrow', 'Yesterday']);
 });
 
 // ---------- Validation ----------
@@ -72,7 +72,7 @@ test('sanitizeState drops unknown fields, fixes invalid values and restores the 
     ],
     settings: { theme: 'hacker' },
   });
-  eq(clean.lists.map((l) => [l.id, l.name, l.color]), [['inbox', 'Entrada', 'slate'], ['w', 'Work', 'slate']]);
+  eq(clean.lists.map((l) => [l.id, l.name, l.color]), [['inbox', 'Inbox', 'slate'], ['w', 'Work', 'slate']]);
   eq(clean.tasks.length, 1);
   const t = clean.tasks[0];
   eq([t.title, t.priority, t.due, t.listId, t.steps, 'extra' in t, typeof t.completedAt], ['Hi', 0, null, 'inbox', [], false, 'number']);

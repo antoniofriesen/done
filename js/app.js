@@ -10,23 +10,23 @@ const BACKUP_REMINDER_DAYS = 14;
 const COMPLETE_ANIMATION_MS = 320;
 
 const VIEWS = {
-  today: { title: 'Hoje', icon: 'sun' },
-  upcoming: { title: 'Próximos', icon: 'upcoming' },
-  all: { title: 'Todas', icon: 'all' },
-  done: { title: 'Concluídas', icon: 'done' },
+  today: { title: 'Today', icon: 'sun' },
+  upcoming: { title: 'Upcoming', icon: 'upcoming' },
+  all: { title: 'All', icon: 'all' },
+  done: { title: 'Completed', icon: 'done' },
 };
-const REPEAT_LABELS = { daily: 'Todo dia', weekdays: 'Dias úteis', weekly: 'Toda semana', monthly: 'Todo mês', yearly: 'Todo ano' };
-const PRIORITY_LABELS = { 1: 'Prioridade baixa', 2: 'Prioridade média', 3: 'Prioridade alta' };
-const THEME_LABELS = { system: 'Sistema', light: 'Claro', dark: 'Escuro' };
+const REPEAT_LABELS = { daily: 'Daily', weekdays: 'Weekdays', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
+const PRIORITY_LABELS = { 1: 'Low priority', 2: 'Medium priority', 3: 'High priority' };
+const THEME_LABELS = { system: 'System', light: 'Light', dark: 'Dark' };
 const THEME_ICONS = { system: 'monitor', light: 'sun', dark: 'moon' };
-const COLOR_LABELS = { slate: 'Cinza', blue: 'Azul', teal: 'Turquesa', green: 'Verde', amber: 'Amarelo', orange: 'Laranja', rose: 'Rosa', violet: 'Roxo' };
+const COLOR_LABELS = { slate: 'Gray', blue: 'Blue', teal: 'Teal', green: 'Green', amber: 'Yellow', orange: 'Orange', rose: 'Pink', violet: 'Purple' };
 const EMPTY = {
-  today: ['sun', 'Tudo em dia', 'Nenhuma tarefa para hoje. Aproveite ou adicione algo acima.'],
-  upcoming: ['upcoming', 'Nada agendado', 'Tarefas com data futura aparecem aqui.'],
-  all: ['all', 'Nenhuma tarefa', 'Adicione sua primeira tarefa acima.'],
-  done: ['done', 'Nada concluído ainda', 'O que você concluir aparece aqui.'],
-  list: ['list', 'Lista vazia', 'Adicione uma tarefa a esta lista.'],
-  search: ['search', 'Nada encontrado', 'Tente outra palavra.'],
+  today: ['sun', 'All clear', 'Nothing due today. Enjoy it, or add something above.'],
+  upcoming: ['upcoming', 'Nothing scheduled', 'Tasks with a future date show up here.'],
+  all: ['all', 'No tasks', 'Add your first task above.'],
+  done: ['done', 'Nothing completed yet', 'Completed tasks show up here.'],
+  list: ['list', 'Empty list', 'Add a task to this list.'],
+  search: ['search', 'No results', 'Try another word.'],
 };
 
 // ---------- DOM helpers ----------
@@ -79,7 +79,7 @@ let editingTaskId = null;
 let editingListId = null;
 
 function commit() {
-  if (!S.save(state)) toast('Não foi possível salvar. O armazenamento do navegador está cheio ou bloqueado.');
+  if (!S.save(state)) toast('Could not save. Browser storage is full or blocked.');
   render();
 }
 
@@ -88,7 +88,7 @@ function withUndo(message, mutate) {
   const snapshot = structuredClone(state);
   mutate();
   commit();
-  toast(message, { label: 'Desfazer', run: () => restore(snapshot) });
+  toast(message, { label: 'Undo', run: () => restore(snapshot) });
 }
 
 function restore(snapshot) {
@@ -141,12 +141,12 @@ const currentList = () => (ui.view.startsWith('list:') ? state.lists.find((l) =>
 
 function renderHeader(today, count) {
   const list = currentList();
-  const title = ui.query ? 'Busca' : (VIEWS[ui.view]?.title ?? list?.name ?? '');
+  const title = ui.query ? 'Search' : (VIEWS[ui.view]?.title ?? list?.name ?? '');
   let subtitle;
-  if (ui.query) subtitle = plural(count, 'resultado', 'resultados');
+  if (ui.query) subtitle = plural(count, 'result', 'results');
   else if (ui.view === 'today') subtitle = longDate(today);
-  else if (ui.view === 'done') subtitle = plural(count, 'tarefa concluída', 'tarefas concluídas');
-  else subtitle = count ? plural(count, 'tarefa pendente', 'tarefas pendentes') : 'Nenhuma tarefa pendente';
+  else if (ui.view === 'done') subtitle = plural(count, 'completed task', 'completed tasks');
+  else subtitle = count ? plural(count, 'open task', 'open tasks') : 'No open tasks';
 
   els.viewTitle.textContent = title;
   els.viewSubtitle.textContent = subtitle;
@@ -155,11 +155,11 @@ function renderHeader(today, count) {
   const actions = [];
   if (!ui.query && list) {
     actions.push(
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Editar lista', title: 'Editar lista', onclick: () => openListDialog(list.id) }, icon('edit')),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Edit list', title: 'Edit list', onclick: () => openListDialog(list.id) }, icon('edit')),
     );
   }
   if (!ui.query && ui.view === 'done' && count) {
-    actions.push(h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: clearCompleted }, icon('trash'), 'Limpar'));
+    actions.push(h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: clearCompleted }, icon('trash'), 'Clear'));
   }
   els.viewActions.replaceChildren(...actions);
 }
@@ -225,7 +225,7 @@ function taskItem(task, { today, showList }) {
       type: 'button',
       role: 'checkbox',
       'aria-checked': String(task.done),
-      'aria-label': `${task.done ? 'Reabrir' : 'Concluir'}: ${task.title}`,
+      'aria-label': `${task.done ? 'Reopen' : 'Complete'}: ${task.title}`,
       onclick: () => onToggle(task, li),
     },
     icon('check'),
@@ -239,9 +239,9 @@ function taskItem(task, { today, showList }) {
   if (task.repeat) meta.push(h('span', { class: 'meta-item', title: REPEAT_LABELS[task.repeat] }, icon('repeat'), REPEAT_LABELS[task.repeat]));
   if (task.steps.length) {
     const doneSteps = task.steps.filter((s) => s.done).length;
-    meta.push(h('span', { class: 'meta-item', title: 'Etapas' }, icon('steps'), `${doneSteps}/${task.steps.length}`));
+    meta.push(h('span', { class: 'meta-item', title: 'Steps' }, icon('steps'), `${doneSteps}/${task.steps.length}`));
   }
-  if (task.notes.trim()) meta.push(h('span', { class: 'meta-item', title: 'Tem notas' }, icon('note')));
+  if (task.notes.trim()) meta.push(h('span', { class: 'meta-item', title: 'Has notes' }, icon('note')));
   if (task.priority) meta.push(h('span', { class: 'meta-item meta-priority', title: PRIORITY_LABELS[task.priority] }, icon('flag')));
   if (showList) {
     const list = state.lists.find((l) => l.id === task.listId);
@@ -273,17 +273,17 @@ function onToggle(task, li) {
     const result = S.toggleTask(state, task.id);
     if (!result) return render();
     commit();
-    const message = result.next ? `Concluída. Próxima: ${dueLabel(result.next.due)}` : 'Tarefa concluída';
-    toast(message, { label: 'Desfazer', run: () => restore(snapshot) });
+    const message = result.next ? `Completed. Next: ${dueLabel(result.next.due)}` : 'Task completed';
+    toast(message, { label: 'Undo', run: () => restore(snapshot) });
   }, COMPLETE_ANIMATION_MS);
 }
 
 function renderSidebarFooter() {
   const theme = state.settings.theme;
-  els.themeBtn.replaceChildren(icon(THEME_ICONS[theme]), h('span', { class: 'nav-label' }, `Tema: ${THEME_LABELS[theme]}`));
+  els.themeBtn.replaceChildren(icon(THEME_ICONS[theme]), h('span', { class: 'nav-label' }, `Theme: ${THEME_LABELS[theme]}`));
   const last = state.settings.lastExport;
   const stale = state.tasks.length > 0 && (!last || Date.now() - last > BACKUP_REMINDER_DAYS * 86400000);
-  els.backupInfo.textContent = last ? `Último backup: ${daysAgoLabel(last)}` : 'Nenhum backup ainda';
+  els.backupInfo.textContent = last ? `Last backup: ${daysAgoLabel(last)}` : 'No backup yet';
   els.backupInfo.classList.toggle('is-warn', stale);
 }
 
@@ -367,8 +367,8 @@ els.composer.addEventListener('submit', (e) => {
   // Tell the user where the task went if the current view does not show it.
   if (!els.content.querySelector(`[data-id="${CSS.escape(task.id)}"]`)) {
     const today = todayISO();
-    const where = task.due && task.due > today ? 'Próximos' : task.due ? 'Hoje' : state.lists.find((l) => l.id === task.listId).name;
-    toast(`Tarefa adicionada em “${where}”`);
+    const where = task.due && task.due > today ? 'Upcoming' : task.due ? 'Today' : state.lists.find((l) => l.id === task.listId).name;
+    toast(`Task added to “${where}”`);
   }
 });
 
@@ -402,8 +402,8 @@ function fillTaskDialog(task) {
   els.taskDialog.dataset.priority = String(task.priority);
   setCheck(els.dlgCheck, task.done);
   renderSteps(task);
-  const created = `Criada ${daysAgoLabel(task.createdAt)}`;
-  els.dlgMeta.textContent = task.done ? `${created} · Concluída ${daysAgoLabel(task.completedAt)}` : created;
+  const created = `Created ${daysAgoLabel(task.createdAt)}`;
+  els.dlgMeta.textContent = task.done ? `${created} · Completed ${daysAgoLabel(task.completedAt)}` : created;
   autosize(els.dlgTitle);
 }
 
@@ -428,7 +428,7 @@ function renderSteps(task) {
             type: 'button',
             role: 'checkbox',
             'aria-checked': String(step.done),
-            'aria-label': `Etapa concluída: ${step.title}`,
+            'aria-label': `Step done: ${step.title}`,
             onclick: () => {
               S.updateStep(state, task.id, step.id, { done: !step.done });
               commit();
@@ -442,7 +442,7 @@ function renderSteps(task) {
           type: 'text',
           value: step.title,
           maxlength: String(S.LIMITS.stepTitle),
-          'aria-label': 'Etapa',
+          'aria-label': 'Step',
           onchange: (e) => {
             const kept = S.updateStep(state, task.id, step.id, { title: e.target.value });
             commit();
@@ -457,7 +457,7 @@ function renderSteps(task) {
           {
             class: 'icon-btn icon-btn-sm',
             type: 'button',
-            'aria-label': `Remover etapa: ${step.title}`,
+            'aria-label': `Remove step: ${step.title}`,
             onclick: () => {
               S.removeStep(state, task.id, step.id);
               commit();
@@ -504,7 +504,7 @@ els.dlgCheck.addEventListener('click', () => {
   const result = S.toggleTask(state, task.id);
   commit();
   fillTaskDialog(task);
-  if (result?.next) toast(`Próxima: ${dueLabel(result.next.due)}`, { label: 'Desfazer', run: () => restore(snapshot) });
+  if (result?.next) toast(`Next: ${dueLabel(result.next.due)}`, { label: 'Undo', run: () => restore(snapshot) });
 });
 
 els.dlgStepNew.addEventListener('keydown', (e) => {
@@ -520,7 +520,7 @@ els.dlgStepNew.addEventListener('keydown', (e) => {
 els.dlgDelete.addEventListener('click', () => {
   const id = editingTaskId;
   els.taskDialog.close();
-  withUndo('Tarefa excluída', () => S.deleteTask(state, id));
+  withUndo('Task deleted', () => S.deleteTask(state, id));
 });
 
 els.taskDialog.addEventListener('close', () => {
@@ -534,7 +534,7 @@ els.taskDialog.addEventListener('close', () => {
 function openListDialog(id = null) {
   const list = id ? state.lists.find((l) => l.id === id) : null;
   editingListId = list?.id ?? null;
-  els.listDialogTitle.textContent = list ? 'Editar lista' : 'Nova lista';
+  els.listDialogTitle.textContent = list ? 'Edit list' : 'New list';
   els.listName.value = list?.name ?? '';
   els.listName.removeAttribute('aria-invalid');
   const selected = list?.color ?? S.COLORS[(state.lists.length + 1) % S.COLORS.length];
@@ -568,7 +568,7 @@ function saveList() {
   } else {
     const list = S.addList(state, { name, color });
     if (list) setView(`list:${list.id}`);
-    else toast('Limite de listas atingido.');
+    else toast('List limit reached.');
   }
 }
 
@@ -577,11 +577,11 @@ function deleteList() {
   if (!list) return;
   const count = state.tasks.filter((t) => t.listId === list.id).length;
   const question = count
-    ? `Excluir a lista “${list.name}” e ${plural(count, 'tarefa', 'tarefas')}?`
-    : `Excluir a lista “${list.name}”?`;
+    ? `Delete the list “${list.name}” and its ${plural(count, 'task', 'tasks')}?`
+    : `Delete the list “${list.name}”?`;
   if (!confirm(question)) return;
   els.listDialog.close();
-  withUndo('Lista excluída', () => S.deleteList(state, list.id));
+  withUndo('List deleted', () => S.deleteList(state, list.id));
 }
 
 els.addListBtn.addEventListener('click', () => openListDialog());
@@ -608,8 +608,8 @@ for (const dialog of [els.taskDialog, els.listDialog]) {
 
 function clearCompleted() {
   const count = state.tasks.filter((t) => t.done).length;
-  if (!count || !confirm(`Excluir ${plural(count, 'tarefa concluída', 'tarefas concluídas')}?`)) return;
-  withUndo(`${plural(count, 'tarefa excluída', 'tarefas excluídas')}`, () => S.clearCompleted(state));
+  if (!count || !confirm(`Delete ${plural(count, 'completed task', 'completed tasks')}?`)) return;
+  withUndo(plural(count, 'task deleted', 'tasks deleted'), () => S.clearCompleted(state));
 }
 
 // ---------- Theme ----------
@@ -639,7 +639,7 @@ els.exportBtn.addEventListener('click', () => {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   commit();
-  toast('Backup exportado.');
+  toast('Backup exported.');
 });
 
 els.importBtn.addEventListener('click', () => els.importFile.click());
@@ -648,18 +648,18 @@ els.importFile.addEventListener('change', async () => {
   const file = els.importFile.files[0];
   els.importFile.value = '';
   if (!file) return;
-  if (file.size > MAX_IMPORT_BYTES) return toast('Arquivo grande demais (máx. 5 MB).');
+  if (file.size > MAX_IMPORT_BYTES) return toast('File too large (max. 5 MB).');
   let next;
   try {
     next = S.sanitizeState(JSON.parse(await file.text()));
   } catch (err) {
-    return toast(`Não foi possível importar: ${err instanceof SyntaxError ? 'o arquivo não é um JSON válido.' : err.message}`);
+    return toast(`Import failed: ${err instanceof SyntaxError ? 'the file is not valid JSON.' : err.message}`);
   }
-  const question = `Importar ${plural(next.tasks.length, 'tarefa', 'tarefas')} e ${plural(next.lists.length, 'lista', 'listas')}? Isso substitui os dados atuais.`;
+  const question = `Import ${plural(next.tasks.length, 'task', 'tasks')} and ${plural(next.lists.length, 'list', 'lists')}? This replaces your current data.`;
   if (!confirm(question)) return;
   next.settings.theme = state.settings.theme; // keep this device's theme
   closeNav();
-  withUndo('Backup importado', () => {
+  withUndo('Backup imported', () => {
     state = next;
   });
   resetComposer();
@@ -725,8 +725,8 @@ applyTheme();
 resetComposer();
 render();
 
-if (loaded.error === 'corrupt') toast('Os dados salvos estavam ilegíveis. Uma cópia foi guardada e o app começou do zero.');
-if (loaded.error === 'unavailable') toast('O armazenamento do navegador está bloqueado. Suas tarefas não serão salvas.');
+if (loaded.error === 'corrupt') toast('Saved data was unreadable. A copy was kept and the app started fresh.');
+if (loaded.error === 'unavailable') toast('Browser storage is blocked. Your tasks will not be saved.');
 
 // Another tab changed the data: reload it.
 window.addEventListener('storage', (e) => {

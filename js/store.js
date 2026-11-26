@@ -22,7 +22,7 @@ export function uid() {
 export function createDefaultState() {
   return {
     version: SCHEMA_VERSION,
-    lists: [{ id: INBOX_ID, name: 'Entrada', color: 'slate' }],
+    lists: [{ id: INBOX_ID, name: 'Inbox', color: 'slate' }],
     tasks: [],
     settings: { theme: 'system', lastExport: null, showDone: false, view: 'today' },
   };
@@ -52,10 +52,10 @@ function sanitizeSteps(raw) {
 // Returns a clean copy that contains only known fields with valid values. Throws on unusable input.
 export function sanitizeState(input) {
   if (!isObject(input) || !Array.isArray(input.lists) || !Array.isArray(input.tasks)) {
-    throw new Error('Formato de dados inválido.');
+    throw new Error('Invalid data format.');
   }
-  if (input.version !== SCHEMA_VERSION) throw new Error('Versão de dados não suportada.');
-  if (input.lists.length > LIMITS.lists || input.tasks.length > LIMITS.tasks) throw new Error('Dados grandes demais.');
+  if (input.version !== SCHEMA_VERSION) throw new Error('Unsupported data version.');
+  if (input.lists.length > LIMITS.lists || input.tasks.length > LIMITS.tasks) throw new Error('Data too large.');
 
   const lists = [];
   const listIds = new Set();
@@ -313,10 +313,10 @@ export function getGroups(state, view, { today = todayISO(), query = '' } = {}) 
   const active = state.tasks.filter((t) => !t.done);
   const done = state.tasks.filter((t) => t.done);
 
-  const q = query.trim().toLocaleLowerCase('pt-BR');
+  const q = query.trim().toLocaleLowerCase();
   if (q) {
     const match = (t) =>
-      [t.title, t.notes, ...t.steps.map((s) => s.title)].some((s) => s.toLocaleLowerCase('pt-BR').includes(q));
+      [t.title, t.notes, ...t.steps.map((s) => s.title)].some((s) => s.toLocaleLowerCase().includes(q));
     return [
       group('results', null, [...active.filter(match).sort(byActive), ...done.filter(match).sort(byCompleted)]),
     ];
@@ -328,9 +328,9 @@ export function getGroups(state, view, { today = todayISO(), query = '' } = {}) 
       const dueToday = active.filter((t) => t.due === today).sort(byActive);
       const doneToday = done.filter((t) => toISO(new Date(t.completedAt)) === today).sort(byCompleted);
       const groups = overdue.length
-        ? [group('overdue', 'Atrasadas', overdue, { tone: 'danger' }), group('today', 'Hoje', dueToday)]
+        ? [group('overdue', 'Overdue', overdue, { tone: 'danger' }), group('today', 'Today', dueToday)]
         : [group('today', null, dueToday)];
-      return [...groups, group('done', 'Concluídas hoje', doneToday, { collapsible: true })];
+      return [...groups, group('done', 'Completed today', doneToday, { collapsible: true })];
     }
     case 'upcoming': {
       const byDay = new Map();
@@ -352,7 +352,7 @@ export function getGroups(state, view, { today = todayISO(), query = '' } = {}) 
       const listId = view.slice(5);
       return [
         group('active', null, active.filter((t) => t.listId === listId).sort(byActive)),
-        group('done', 'Concluídas', done.filter((t) => t.listId === listId).sort(byCompleted), { collapsible: true }),
+        group('done', 'Completed', done.filter((t) => t.listId === listId).sort(byCompleted), { collapsible: true }),
       ];
     }
   }

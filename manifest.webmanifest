@@ -1,8 +1,8 @@
 {
   "name": "Feito",
   "short_name": "Feito",
-  "description": "Suas tarefas, simples e rápidas.",
-  "lang": "pt-BR",
+  "description": "Your tasks, simple and fast.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

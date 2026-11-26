@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Feito</title>
-  <meta name="description" content="Suas tarefas, simples e rápidas.">
+  <meta name="description" content="Your tasks, simple and fast.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f6f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d0d10" media="(prefers-color-scheme: dark)">
@@ -48,7 +48,7 @@
   </svg>
 
   <div class="app" id="app">
-    <aside class="sidebar" id="sidebar" aria-label="Navegação">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation">
       <div class="brand">
         <span class="brand-mark"><svg class="icon"><use href="#i-check"/></svg></span>
         <span>Feito</span>
@@ -56,8 +56,8 @@
       <nav>
         <ul class="nav" id="smartNav"></ul>
         <div class="nav-section">
-          <span>Listas</span>
-          <button class="icon-btn icon-btn-sm" id="addListBtn" type="button" aria-label="Nova lista" title="Nova lista">
+          <span>Lists</span>
+          <button class="icon-btn icon-btn-sm" id="addListBtn" type="button" aria-label="New list" title="New list">
             <svg class="icon"><use href="#i-plus"/></svg>
           </button>
         </div>
@@ -66,10 +66,10 @@
       <div class="sidebar-footer">
         <button class="nav-item" id="themeBtn" type="button"></button>
         <button class="nav-item" id="exportBtn" type="button">
-          <svg class="icon"><use href="#i-download"/></svg><span class="nav-label">Exportar backup</span>
+          <svg class="icon"><use href="#i-download"/></svg><span class="nav-label">Export backup</span>
         </button>
         <button class="nav-item" id="importBtn" type="button">
-          <svg class="icon"><use href="#i-upload"/></svg><span class="nav-label">Importar backup</span>
+          <svg class="icon"><use href="#i-upload"/></svg><span class="nav-label">Import backup</span>
         </button>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
         <p class="backup-info" id="backupInfo"></p>
@@ -80,17 +80,17 @@
     <main class="main">
       <div class="main-inner">
         <header class="topbar">
-          <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">
+          <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
             <svg class="icon"><use href="#i-menu"/></svg>
           </button>
           <div class="title-wrap">
-            <h1 class="view-title" id="viewTitle">Hoje</h1>
+            <h1 class="view-title" id="viewTitle">Today</h1>
             <p class="view-subtitle" id="viewSubtitle"></p>
           </div>
           <div class="topbar-actions" id="viewActions"></div>
           <label class="search">
             <svg class="icon"><use href="#i-search"/></svg>
-            <input type="search" id="search" placeholder="Buscar" aria-label="Buscar tarefas" autocomplete="off" enterkeyhint="search">
+            <input type="search" id="search" placeholder="Search" aria-label="Search tasks" autocomplete="off" enterkeyhint="search">
             <kbd class="kbd">/</kbd>
           </label>
         </header>
@@ -98,28 +98,28 @@
         <form class="composer" id="composer" autocomplete="off">
           <div class="composer-main">
             <svg class="icon composer-plus"><use href="#i-plus"/></svg>
-            <input class="composer-input" id="newTitle" type="text" maxlength="500" placeholder="Adicionar tarefa" aria-label="Nova tarefa" enterkeyhint="done">
-            <button class="composer-submit" type="submit" aria-label="Adicionar tarefa">
+            <input class="composer-input" id="newTitle" type="text" maxlength="500" placeholder="Add task" aria-label="New task" enterkeyhint="done">
+            <button class="composer-submit" type="submit" aria-label="Add task">
               <svg class="icon"><use href="#i-arrow-up"/></svg>
             </button>
           </div>
           <div class="composer-options">
             <label class="chip">
               <svg class="icon"><use href="#i-calendar"/></svg>
-              <input type="date" id="newDue" aria-label="Data">
+              <input type="date" id="newDue" aria-label="Due date">
             </label>
             <label class="chip">
               <svg class="icon"><use href="#i-flag"/></svg>
-              <select id="newPriority" aria-label="Prioridade">
-                <option value="0">Sem prioridade</option>
-                <option value="3">Alta</option>
-                <option value="2">Média</option>
-                <option value="1">Baixa</option>
+              <select id="newPriority" aria-label="Priority">
+                <option value="0">No priority</option>
+                <option value="3">High</option>
+                <option value="2">Medium</option>
+                <option value="1">Low</option>
               </select>
             </label>
             <label class="chip">
               <svg class="icon"><use href="#i-list"/></svg>
-              <select id="newList" aria-label="Lista"></select>
+              <select id="newList" aria-label="List"></select>
             </label>
           </div>
         </form>
@@ -129,95 +129,95 @@
     </main>
   </div>
 
-  <dialog id="taskDialog" aria-label="Detalhes da tarefa">
+  <dialog id="taskDialog" aria-label="Task details">
     <div class="sheet-header">
-      <button class="check check-lg" id="dlgCheck" type="button" role="checkbox" aria-checked="false" aria-label="Concluída">
+      <button class="check check-lg" id="dlgCheck" type="button" role="checkbox" aria-checked="false" aria-label="Completed">
         <svg class="icon"><use href="#i-check"/></svg>
       </button>
-      <textarea class="dlg-title" id="dlgTitle" rows="1" maxlength="500" aria-label="Título"></textarea>
-      <button class="icon-btn" type="button" data-close aria-label="Fechar">
+      <textarea class="dlg-title" id="dlgTitle" rows="1" maxlength="500" aria-label="Title"></textarea>
+      <button class="icon-btn" type="button" data-close aria-label="Close">
         <svg class="icon"><use href="#i-x"/></svg>
       </button>
     </div>
     <div class="sheet-body">
       <div class="field-grid">
         <label class="field">
-          <span class="field-label">Data</span>
+          <span class="field-label">Due date</span>
           <input class="input" type="date" id="dlgDue">
         </label>
         <label class="field">
-          <span class="field-label">Repetir</span>
+          <span class="field-label">Repeat</span>
           <select class="input" id="dlgRepeat">
-            <option value="">Não repetir</option>
-            <option value="daily">Todo dia</option>
-            <option value="weekdays">Dias úteis (seg–sex)</option>
-            <option value="weekly">Toda semana</option>
-            <option value="monthly">Todo mês</option>
-            <option value="yearly">Todo ano</option>
+            <option value="">Never</option>
+            <option value="daily">Daily</option>
+            <option value="weekdays">Weekdays (Mon–Fri)</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
           </select>
         </label>
         <label class="field">
-          <span class="field-label">Lista</span>
+          <span class="field-label">List</span>
           <select class="input" id="dlgList"></select>
         </label>
         <fieldset class="field field-priority">
-          <legend class="field-label">Prioridade</legend>
+          <legend class="field-label">Priority</legend>
           <div class="segmented" id="dlgPriority">
-            <label><input type="radio" name="dlgPriority" value="0"><span>Nenhuma</span></label>
-            <label><input type="radio" name="dlgPriority" value="1"><span><i class="pdot" data-p="1"></i>Baixa</span></label>
-            <label><input type="radio" name="dlgPriority" value="2"><span><i class="pdot" data-p="2"></i>Média</span></label>
-            <label><input type="radio" name="dlgPriority" value="3"><span><i class="pdot" data-p="3"></i>Alta</span></label>
+            <label><input type="radio" name="dlgPriority" value="0"><span>None</span></label>
+            <label><input type="radio" name="dlgPriority" value="1"><span><i class="pdot" data-p="1"></i>Low</span></label>
+            <label><input type="radio" name="dlgPriority" value="2"><span><i class="pdot" data-p="2"></i>Medium</span></label>
+            <label><input type="radio" name="dlgPriority" value="3"><span><i class="pdot" data-p="3"></i>High</span></label>
           </div>
         </fieldset>
       </div>
 
-      <section class="steps" aria-label="Etapas">
-        <span class="field-label">Etapas</span>
+      <section class="steps" aria-label="Steps">
+        <span class="field-label">Steps</span>
         <ul class="step-list" id="dlgSteps"></ul>
         <label class="step-add">
           <svg class="icon"><use href="#i-plus"/></svg>
-          <input type="text" id="dlgStepNew" maxlength="200" placeholder="Adicionar etapa" aria-label="Nova etapa" enterkeyhint="done">
+          <input type="text" id="dlgStepNew" maxlength="200" placeholder="Add step" aria-label="New step" enterkeyhint="done">
         </label>
       </section>
 
       <label class="field">
-        <span class="field-label">Notas</span>
-        <textarea class="input" id="dlgNotes" rows="4" maxlength="5000" placeholder="Detalhes, links, ideias…"></textarea>
+        <span class="field-label">Notes</span>
+        <textarea class="input" id="dlgNotes" rows="4" maxlength="5000" placeholder="Details, links, ideas…"></textarea>
       </label>
       <p class="dlg-meta" id="dlgMeta"></p>
     </div>
     <div class="sheet-footer">
       <button class="btn btn-danger" id="dlgDelete" type="button">
-        <svg class="icon"><use href="#i-trash"/></svg>Excluir
+        <svg class="icon"><use href="#i-trash"/></svg>Delete
       </button>
-      <button class="btn btn-primary" type="button" data-close>Pronto</button>
+      <button class="btn btn-primary" type="button" data-close>Done</button>
     </div>
   </dialog>
 
   <dialog id="listDialog" aria-labelledby="listDialogTitle">
     <div class="sheet-header">
-      <h2 class="sheet-title" id="listDialogTitle">Nova lista</h2>
-      <button class="icon-btn" type="button" data-close aria-label="Fechar">
+      <h2 class="sheet-title" id="listDialogTitle">New list</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close">
         <svg class="icon"><use href="#i-x"/></svg>
       </button>
     </div>
     <div class="sheet-body">
       <label class="field">
-        <span class="field-label">Nome</span>
-        <input class="input" type="text" id="listName" maxlength="60" placeholder="Ex.: Trabalho, Casa, Mercado" enterkeyhint="done">
+        <span class="field-label">Name</span>
+        <input class="input" type="text" id="listName" maxlength="60" placeholder="e.g. Work, Home, Groceries" enterkeyhint="done">
       </label>
       <fieldset class="field">
-        <legend class="field-label">Cor</legend>
+        <legend class="field-label">Color</legend>
         <div class="swatches" id="listColors"></div>
       </fieldset>
     </div>
     <div class="sheet-footer">
       <button class="btn btn-danger" id="listDelete" type="button">
-        <svg class="icon"><use href="#i-trash"/></svg>Excluir lista
+        <svg class="icon"><use href="#i-trash"/></svg>Delete list
       </button>
       <span class="spacer"></span>
-      <button class="btn btn-ghost" type="button" data-close>Cancelar</button>
-      <button class="btn btn-primary" id="listSave" type="button">Salvar</button>
+      <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" id="listSave" type="button">Save</button>
     </div>
   </dialog>
 
