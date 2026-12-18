@@ -7,7 +7,7 @@ Works offline and can be installed on a phone or a laptop (PWA).
 
 - Smart views: **Today** (today and overdue), **Upcoming** (grouped by day), **All**, **Completed**
 - Custom lists with colors
-- Due dates, priorities (low / medium / high), recurring tasks (daily, weekdays, weekly, monthly, yearly)
+- Due dates, priorities (low / medium / high / urgent, with a priority bar that shows one priority across all lists), recurring tasks (daily, weekdays, weekly, monthly, yearly)
 - Steps (a checklist inside a task) and notes
 - Search across titles, notes and steps
 - Undo for completing and deleting

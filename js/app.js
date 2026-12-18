@@ -16,7 +16,8 @@ const VIEWS = {
   done: { title: 'Completed', icon: 'done' },
 };
 const REPEAT_LABELS = { daily: 'Daily', weekdays: 'Weekdays', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
-const PRIORITY_LABELS = { 1: 'Low priority', 2: 'Medium priority', 3: 'High priority' };
+const PRIORITY_LABELS = { 1: 'Low', 2: 'Medium', 3: 'High', 4: 'Urgent' };
+const PRIORITY_ORDER = [4, 3, 2, 1]; // most important first in the priority bar
 const THEME_LABELS = { system: 'System', light: 'Light', dark: 'Dark' };
 const THEME_ICONS = { system: 'monitor', light: 'sun', dark: 'moon' };
 const COLOR_LABELS = { slate: 'Gray', blue: 'Blue', teal: 'Teal', green: 'Green', amber: 'Yellow', orange: 'Orange', rose: 'Pink', violet: 'Purple' };
@@ -27,6 +28,7 @@ const EMPTY = {
   done: ['done', 'Nothing completed yet', 'Completed tasks show up here.'],
   list: ['list', 'Empty list', 'Add a task to this list.'],
   search: ['search', 'No results', 'Try another word.'],
+  priority: ['flag', 'Nothing here', 'No open tasks with this priority.'],
 };
 
 // ---------- DOM helpers ----------
@@ -62,7 +64,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const els = Object.fromEntries(
   [
-    'app', 'sidebar', 'scrim', 'menuBtn', 'smartNav', 'listNav', 'addListBtn', 'themeBtn', 'exportBtn',
+    'app', 'sidebar', 'scrim', 'menuBtn', 'smartNav', 'listNav', 'priorityBar', 'addListBtn', 'themeBtn', 'exportBtn',
     'importBtn', 'importFile', 'backupInfo', 'viewTitle', 'viewSubtitle', 'viewActions', 'search', 'composer',
     'newTitle', 'newDue', 'newPriority', 'newList', 'content', 'toast', 'taskDialog', 'dlgCheck', 'dlgTitle',
     'dlgDue', 'dlgRepeat', 'dlgList', 'dlgPriority', 'dlgSteps', 'dlgStepNew', 'dlgNotes', 'dlgMeta', 'dlgDelete',
@@ -104,6 +106,7 @@ function render() {
   if (!S.isValidView(state, ui.view)) ui.view = 'all';
   const counts = S.getCounts(state, today);
   renderNav(counts);
+  renderPriorityBar(counts);
   const count = renderContent(today);
   renderHeader(today, count);
   renderSidebarFooter();
@@ -137,11 +140,39 @@ function renderNav(counts) {
   );
 }
 
+// Always visible (all views, desktop and mobile), unlike the sidebar, which is hidden on phones.
+function renderPriorityBar(counts) {
+  els.priorityBar.replaceChildren(
+    ...PRIORITY_ORDER.map((p) => {
+      const view = `priority:${p}`;
+      const current = !ui.query && ui.view === view;
+      const count = counts.priorities[p];
+      return h(
+        'button',
+        {
+          class: 'pchip',
+          type: 'button',
+          'data-p': String(p),
+          'aria-current': current ? 'page' : null,
+          'aria-label': `${PRIORITY_LABELS[p]}: ${plural(count, 'open task', 'open tasks')}`,
+          onclick: () => setView(view),
+        },
+        h('i', { class: 'pdot', 'data-p': String(p) }),
+        h('span', { class: 'pchip-label' }, PRIORITY_LABELS[p]),
+        h('span', { class: 'pchip-count' }, String(count)),
+      );
+    }),
+  );
+}
+
+const priorityOfView = () => (ui.view.startsWith('priority:') ? Number(ui.view.slice(9)) : null);
+
 const currentList = () => (ui.view.startsWith('list:') ? state.lists.find((l) => l.id === ui.view.slice(5)) : null);
 
 function renderHeader(today, count) {
   const list = currentList();
-  const title = ui.query ? 'Search' : (VIEWS[ui.view]?.title ?? list?.name ?? '');
+  const priority = priorityOfView();
+  const title = ui.query ? 'Search' : (VIEWS[ui.view]?.title ?? list?.name ?? (priority ? PRIORITY_LABELS[priority] : ''));
   let subtitle;
   if (ui.query) subtitle = plural(count, 'result', 'results');
   else if (ui.view === 'today') subtitle = longDate(today);
@@ -178,7 +209,7 @@ function renderContent(today) {
 }
 
 function emptyState() {
-  const key = ui.query ? 'search' : ui.view.startsWith('list:') ? 'list' : ui.view;
+  const key = ui.query ? 'search' : ui.view.startsWith('list:') ? 'list' : priorityOfView() ? 'priority' : ui.view;
   const [iconName, title, text] = EMPTY[key];
   return h('div', { class: 'empty' }, h('div', { class: 'empty-icon' }, icon(iconName)), h('h2', {}, title), h('p', {}, text));
 }
@@ -242,7 +273,10 @@ function taskItem(task, { today, showList }) {
     meta.push(h('span', { class: 'meta-item', title: 'Steps' }, icon('steps'), `${doneSteps}/${task.steps.length}`));
   }
   if (task.notes.trim()) meta.push(h('span', { class: 'meta-item', title: 'Has notes' }, icon('note')));
-  if (task.priority) meta.push(h('span', { class: 'meta-item meta-priority', title: PRIORITY_LABELS[task.priority] }, icon('flag')));
+  // Low is the default, so only medium and above get a flag (otherwise every task would have one).
+  if (task.priority > 1) {
+    meta.push(h('span', { class: 'meta-item meta-priority', title: `${PRIORITY_LABELS[task.priority]} priority` }, icon('flag')));
+  }
   if (showList) {
     const list = state.lists.find((l) => l.id === task.listId);
     if (list) meta.push(h('span', { class: 'meta-item meta-list' }, h('span', { class: 'dot dot-sm', 'data-color': list.color }), list.name));
@@ -336,7 +370,8 @@ const defaultListId = () => (ui.view.startsWith('list:') ? ui.view.slice(5) : S.
 function resetComposer() {
   const today = todayISO();
   els.newDue.value = ui.view === 'today' ? today : ui.view === 'upcoming' ? addDays(today, 1) : '';
-  els.newPriority.value = '0';
+  // In a priority view a new task gets that priority, so it shows up where it was added.
+  els.newPriority.value = String(priorityOfView() ?? S.DEFAULT_PRIORITY);
   fillListSelect(els.newList, defaultListId());
   els.composer.classList.toggle('has-text', els.newTitle.value.trim() !== '');
 }

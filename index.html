@@ -95,6 +95,8 @@
           </label>
         </header>
 
+        <nav class="priority-bar" id="priorityBar" aria-label="Priorities"></nav>
+
         <form class="composer" id="composer" autocomplete="off">
           <div class="composer-main">
             <svg class="icon composer-plus"><use href="#i-plus"/></svg>
@@ -111,7 +113,7 @@
             <label class="chip">
               <svg class="icon"><use href="#i-flag"/></svg>
               <select id="newPriority" aria-label="Priority">
-                <option value="0">No priority</option>
+                <option value="4">Urgent</option>
                 <option value="3">High</option>
                 <option value="2">Medium</option>
                 <option value="1">Low</option>
@@ -163,10 +165,10 @@
         <fieldset class="field field-priority">
           <legend class="field-label">Priority</legend>
           <div class="segmented" id="dlgPriority">
-            <label><input type="radio" name="dlgPriority" value="0"><span>None</span></label>
             <label><input type="radio" name="dlgPriority" value="1"><span><i class="pdot" data-p="1"></i>Low</span></label>
             <label><input type="radio" name="dlgPriority" value="2"><span><i class="pdot" data-p="2"></i>Medium</span></label>
             <label><input type="radio" name="dlgPriority" value="3"><span><i class="pdot" data-p="3"></i>High</span></label>
+            <label><input type="radio" name="dlgPriority" value="4"><span><i class="pdot" data-p="4"></i>Urgent</span></label>
           </div>
         </fieldset>
       </div>

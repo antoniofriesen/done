@@ -19,9 +19,10 @@
   --on-accent: #ffffff;
   --danger: #dc3c45;
   --danger-soft: #fdecec;
-  --p1: #3b82f6;
-  --p2: #e08a00;
-  --p3: #dc3c45;
+  --p1: #8b8b99;
+  --p2: #3b82f6;
+  --p3: #e08a00;
+  --p4: #dc3c45;
   --toast-bg: #1c1c22;
   --toast-text: #f2f2f5;
   --shadow-sm: 0 1px 2px rgb(16 16 24 / 0.05);
@@ -58,9 +59,10 @@
     --accent-text: #aba7ff;
     --danger: #ff6369;
     --danger-soft: rgb(255 99 105 / 0.12);
-    --p1: #60a5fa;
-    --p2: #f5a524;
-    --p3: #ff6369;
+    --p1: #8f8f9e;
+    --p2: #60a5fa;
+    --p3: #f5a524;
+    --p4: #ff6369;
     --toast-bg: #2a2a33;
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
     --shadow-lg: 0 24px 64px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
@@ -85,9 +87,10 @@
   --accent-text: #aba7ff;
   --danger: #ff6369;
   --danger-soft: rgb(255 99 105 / 0.12);
-  --p1: #60a5fa;
-  --p2: #f5a524;
-  --p3: #ff6369;
+  --p1: #8f8f9e;
+  --p2: #60a5fa;
+  --p3: #f5a524;
+  --p4: #ff6369;
   --toast-bg: #2a2a33;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-lg: 0 24px 64px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
@@ -400,7 +403,7 @@ button {
 }
 
 .backup-info.is-warn {
-  color: var(--p2);
+  color: var(--p3);
 }
 
 .scrim {
@@ -520,6 +523,66 @@ button {
 .search input:focus ~ .kbd,
 .search input:not(:placeholder-shown) ~ .kbd {
   display: none;
+}
+
+/* ---------- Priority bar ---------- */
+
+.priority-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: -8px 0 16px;
+}
+
+.pchip[data-p="1"] { --pc: var(--p1); }
+.pchip[data-p="2"] { --pc: var(--p2); }
+.pchip[data-p="3"] { --pc: var(--p3); }
+.pchip[data-p="4"] { --pc: var(--p4); }
+
+.pchip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.pchip:hover {
+  background: var(--surface-2);
+}
+
+.pchip[aria-current="page"] {
+  border-color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 12%, var(--surface));
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pchip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pchip-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pc) 16%, transparent);
+  color: var(--pc);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 /* ---------- Composer ---------- */
@@ -706,9 +769,10 @@ button {
   box-shadow: var(--shadow-sm);
 }
 
-.task[data-priority="1"] { --check-color: var(--p1); }
+/* Low is the default, so its check stays neutral. */
 .task[data-priority="2"] { --check-color: var(--p2); }
 .task[data-priority="3"] { --check-color: var(--p3); }
+.task[data-priority="4"] { --check-color: var(--p4); }
 
 .check {
   display: grid;
@@ -907,9 +971,9 @@ dialog[open]::backdrop {
   margin-top: 6px;
 }
 
-#taskDialog[data-priority="1"] { --check-color: var(--p1); }
 #taskDialog[data-priority="2"] { --check-color: var(--p2); }
 #taskDialog[data-priority="3"] { --check-color: var(--p3); }
+#taskDialog[data-priority="4"] { --check-color: var(--p4); }
 
 .dlg-title {
   flex: 1;
@@ -1039,6 +1103,7 @@ textarea.input {
 .pdot[data-p="1"] { background: var(--p1); }
 .pdot[data-p="2"] { background: var(--p2); }
 .pdot[data-p="3"] { background: var(--p3); }
+.pdot[data-p="4"] { background: var(--p4); }
 
 .steps {
   --check-color: initial; /* steps stay neutral, whatever the task priority */
@@ -1347,6 +1412,21 @@ textarea.input {
 
   .field-priority {
     grid-column: 1 / -1;
+  }
+
+  /* Four chips must fit a 320px screen: the count keeps the color, the dot goes. */
+  .priority-bar {
+    gap: 4px;
+  }
+
+  .pchip {
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 12.5px;
+  }
+
+  .pchip .pdot {
+    display: none;
   }
 
   dialog {

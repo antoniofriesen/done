@@ -50,7 +50,7 @@ test('dueLabel uses relative words', () => {
 // ---------- Validation ----------
 
 test('sanitizeState rejects wrong shapes and versions', () => {
-  for (const bad of [null, [], 'x', { version: 1 }, { version: 2, lists: [], tasks: [] }]) {
+  for (const bad of [null, [], 'x', { version: 1 }, { version: 3, lists: [], tasks: [] }]) {
     let threw = false;
     try {
       S.sanitizeState(bad);
@@ -63,7 +63,7 @@ test('sanitizeState rejects wrong shapes and versions', () => {
 
 test('sanitizeState drops unknown fields, fixes invalid values and restores the inbox', () => {
   const clean = S.sanitizeState({
-    version: 1,
+    version: 2,
     lists: [{ id: 'w', name: '  Work  ', color: 'neon', evil: '<script>' }],
     tasks: [
       { id: 't1', title: ' Hi ', priority: 9, due: '2026-13-01', listId: 'missing', done: true, steps: 'no', extra: 1 },
@@ -75,7 +75,7 @@ test('sanitizeState drops unknown fields, fixes invalid values and restores the 
   eq(clean.lists.map((l) => [l.id, l.name, l.color]), [['inbox', 'Tasks', 'slate'], ['w', 'Work', 'slate']]);
   eq(clean.tasks.length, 1);
   const t = clean.tasks[0];
-  eq([t.title, t.priority, t.due, t.listId, t.steps, 'extra' in t, typeof t.completedAt], ['Hi', 0, null, 'inbox', [], false, 'number']);
+  eq([t.title, t.priority, t.due, t.listId, t.steps, 'extra' in t, typeof t.completedAt], ['Hi', 1, null, 'inbox', [], false, 'number']);
   eq(clean.settings.theme, 'system');
 });
 
@@ -124,6 +124,23 @@ test('new key wins over the old key', () => {
   eq(S.load(storage).state.tasks.map((t) => t.title), ['New']);
 });
 
+test('v1 data migrates to v2: no priority becomes low, others are kept', () => {
+  const v1 = {
+    version: 1,
+    lists: [{ id: 'inbox', name: 'Tasks', color: 'slate' }],
+    tasks: [0, 1, 2, 3].map((p) => ({ id: `t${p}`, title: `p${p}`, priority: p, createdAt: 1 })),
+    settings: {},
+  };
+  const storage = fakeStorage({ [S.STORAGE_KEY]: JSON.stringify(v1) });
+  const { state, migrated } = S.load(storage);
+  eq([migrated, state.version, state.tasks.map((t) => t.priority)], [true, 2, [1, 1, 2, 3]]);
+  // A backup file from v1 goes through the same function on import.
+  eq(S.sanitizeState(v1).tasks.map((t) => t.priority), [1, 1, 2, 3]);
+  // Current data is not flagged as migrated.
+  S.save(state, storage);
+  eq(S.load(storage).migrated, false);
+});
+
 test('save and load round-trip', () => {
   const storage = fakeStorage();
   const state = S.createDefaultState();
@@ -143,7 +160,15 @@ test('updateTask ignores an empty title and invalid values', () => {
   const state = S.createDefaultState();
   const t = S.addTask(state, { title: 'A' });
   S.updateTask(state, t.id, { title: '  ', priority: 7, listId: 'nope', due: 'tomorrow' });
-  eq([t.title, t.priority, t.listId, t.due], ['A', 0, 'inbox', null]);
+  eq([t.title, t.priority, t.listId, t.due], ['A', 1, 'inbox', null]);
+});
+
+test('new tasks get low priority by default; invalid priorities fall back to low', () => {
+  const state = S.createDefaultState();
+  eq([S.addTask(state, { title: 'A' }).priority, S.addTask(state, { title: 'B', priority: 0 }).priority], [1, 1]);
+  const t = S.addTask(state, { title: 'C', priority: 4 });
+  S.updateTask(state, t.id, { priority: 0 });
+  eq(t.priority, 4, 'priority cannot be removed');
 });
 
 test('completing a recurring task creates the next occurrence in the future', () => {
@@ -196,6 +221,22 @@ test('today view separates overdue, sorts by priority and counts correctly', () 
   eq(groups.map((g) => [g.key, g.tasks.map((t) => t.title)]), [['overdue', ['late']], ['today', ['high', 'low']], ['done', []]]);
   const c = S.getCounts(state, '2026-11-26');
   eq([c.today, c.overdue, c.upcoming, c.all], [3, 1, 1, 5]);
+});
+
+test('priority view shows open tasks of that priority from all lists, counts per priority', () => {
+  const state = S.createDefaultState();
+  const work = S.addList(state, { name: 'Work' });
+  S.addTask(state, { title: 'home urgent later', priority: 4, due: '2026-12-20' });
+  S.addTask(state, { title: 'work urgent soon', priority: 4, due: '2026-12-19', listId: work.id });
+  S.addTask(state, { title: 'work urgent no date', priority: 4, listId: work.id });
+  const done = S.addTask(state, { title: 'urgent done', priority: 4 });
+  S.toggleTask(state, done.id);
+  S.addTask(state, { title: 'high', priority: 3 });
+  S.addTask(state, { title: 'low' });
+  ok(S.isValidView(state, 'priority:4') && !S.isValidView(state, 'priority:0') && !S.isValidView(state, 'priority:x'));
+  const groups = S.getGroups(state, 'priority:4', { today: '2026-12-18' });
+  eq(groups.map((g) => g.tasks.map((t) => t.title)), [['work urgent soon', 'home urgent later', 'work urgent no date']]);
+  eq(S.getCounts(state, '2026-12-18').priorities, { 1: 1, 2: 0, 3: 1, 4: 3 });
 });
 
 test('search matches title, notes and steps, case-insensitive', () => {
@@ -258,6 +299,19 @@ test('e2e: add, XSS-safe render, complete, undo, steps, persistence', async () =
   $('#taskDialog [data-close]').click();
   ok(!$('#taskDialog').open, 'dialog closed');
   ok($('.task .task-meta').textContent.includes('0/1'), 'step counter shown');
+
+  // Priority bar: always there; a chip shows the open tasks of that priority.
+  eq([...doc.querySelectorAll('#priorityBar .pchip')].map((b) => b.textContent), ['Urgent0', 'High0', 'Medium0', 'Low1']);
+  $('#priorityBar .pchip[data-p="4"]').click();
+  eq([$('#viewTitle').textContent, doc.querySelectorAll('#content .task').length], ['Urgent', 0]);
+  eq($('#priorityBar .pchip[data-p="4"]').getAttribute('aria-current'), 'page');
+  $('#newTitle').value = 'urgent one';
+  $('#composer').requestSubmit();
+  await until(() => doc.querySelectorAll('#content .task').length === 1, 'urgent task in urgent view');
+  eq($('#priorityBar .pchip[data-p="4"] .pchip-count').textContent, '1');
+  $('#priorityBar .pchip[data-p="1"]').click();
+  eq($('#content .task-title').textContent, payload, 'low view shows the first task');
+  doc.querySelector('#smartNav button').click(); // back to Today
 
   // Reload: data is still there.
   frame.contentWindow.location.reload();

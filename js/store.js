@@ -7,11 +7,15 @@ export const STORAGE_KEY = 'done:v1';
 // The app was first called "Feito". Its data is migrated once from this key (see load()).
 export const LEGACY_STORAGE_KEY = 'feito:v1';
 const LEGACY_INBOX_NAMES = ['Entrada', 'Inbox'];
-export const SCHEMA_VERSION = 1;
+// v1 -> v2: priority became required (low..urgent). v1 data is migrated on load (see sanitizeState).
+export const SCHEMA_VERSION = 2;
+const SUPPORTED_VERSIONS = [1, 2];
 export const COLORS = ['slate', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'violet'];
 export const REPEATS = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'];
 export const THEMES = ['system', 'light', 'dark'];
-export const PRIORITIES = [0, 1, 2, 3]; // none, low, medium, high
+export const PRIORITIES = [1, 2, 3, 4]; // low, medium, high, urgent
+export const DEFAULT_PRIORITY = 1;
+const validPriority = (p) => (PRIORITIES.includes(p) ? p : DEFAULT_PRIORITY);
 export const INBOX_ID = 'inbox';
 export const LIMITS = { lists: 200, tasks: 10000, steps: 100, id: 64, title: 500, listName: 60, notes: 5000, stepTitle: 200 };
 
@@ -57,7 +61,7 @@ export function sanitizeState(input) {
   if (!isObject(input) || !Array.isArray(input.lists) || !Array.isArray(input.tasks)) {
     throw new Error('Invalid data format.');
   }
-  if (input.version !== SCHEMA_VERSION) throw new Error('Unsupported data version.');
+  if (!SUPPORTED_VERSIONS.includes(input.version)) throw new Error('Unsupported data version.');
   if (input.lists.length > LIMITS.lists || input.tasks.length > LIMITS.tasks) throw new Error('Data too large.');
 
   const lists = [];
@@ -89,7 +93,8 @@ export function sanitizeState(input) {
       title,
       notes: typeof raw.notes === 'string' ? raw.notes.slice(0, LIMITS.notes) : '',
       done,
-      priority: PRIORITIES.includes(raw.priority) ? raw.priority : 0,
+      // v1 used 0 for "no priority": it becomes low. Low, medium and high keep their values.
+      priority: validPriority(raw.priority),
       due: isValidISO(raw.due) ? raw.due : null,
       repeat: REPEATS.includes(raw.repeat) ? raw.repeat : null,
       listId: listIds.has(raw.listId) ? raw.listId : INBOX_ID,
@@ -124,7 +129,9 @@ export function load(storage = globalThis.localStorage) {
   }
   if (raw == null) return loadLegacy(storage);
   try {
-    return { state: sanitizeState(JSON.parse(raw)), error: null };
+    const parsed = JSON.parse(raw);
+    // An older schema version is upgraded in memory; migrated tells the app to save it right away.
+    return { state: sanitizeState(parsed), error: null, migrated: parsed?.version !== SCHEMA_VERSION };
   } catch {
     // Keep the unreadable data instead of overwriting it, so it can still be recovered by hand.
     try {
@@ -166,7 +173,7 @@ export function save(state, storage = globalThis.localStorage) {
 export const findTask = (state, id) => state.tasks.find((t) => t.id === id) ?? null;
 const listExists = (state, id) => state.lists.some((l) => l.id === id);
 
-export function addTask(state, { title, listId = INBOX_ID, due = null, priority = 0 }, now = Date.now()) {
+export function addTask(state, { title, listId = INBOX_ID, due = null, priority = DEFAULT_PRIORITY }, now = Date.now()) {
   const clean = cleanText(title, LIMITS.title);
   if (!clean || state.tasks.length >= LIMITS.tasks) return null;
   const task = {
@@ -174,7 +181,7 @@ export function addTask(state, { title, listId = INBOX_ID, due = null, priority 
     title: clean,
     notes: '',
     done: false,
-    priority: PRIORITIES.includes(priority) ? priority : 0,
+    priority: validPriority(priority),
     due: isValidISO(due) ? due : null,
     repeat: null,
     listId: listExists(state, listId) ? listId : INBOX_ID,
@@ -309,7 +316,9 @@ export function deleteList(state, id) {
 
 export function isValidView(state, view) {
   if (SMART_VIEWS.includes(view)) return true;
-  return typeof view === 'string' && view.startsWith('list:') && listExists(state, view.slice(5));
+  if (typeof view !== 'string') return false;
+  if (view.startsWith('priority:')) return PRIORITIES.includes(Number(view.slice(9)));
+  return view.startsWith('list:') && listExists(state, view.slice(5));
 }
 
 // Open tasks: by due date (none last), then priority (high first), then oldest first.
@@ -367,6 +376,14 @@ export function getGroups(state, view, { today = todayISO(), query = '' } = {}) 
     }
     case 'done':
       return [group('done', null, done.sort(byCompleted))];
+    // Open tasks of one priority across all lists. Completed tasks stay in the "done" view.
+    case 'priority:1':
+    case 'priority:2':
+    case 'priority:3':
+    case 'priority:4': {
+      const priority = Number(view.slice(9));
+      return [group('active', null, active.filter((t) => t.priority === priority).sort(byActive))];
+    }
     default: {
       const listId = view.slice(5);
       return [
@@ -378,10 +395,11 @@ export function getGroups(state, view, { today = todayISO(), query = '' } = {}) 
 }
 
 export function getCounts(state, today = todayISO()) {
-  const counts = { today: 0, overdue: 0, upcoming: 0, all: 0, lists: {} };
+  const counts = { today: 0, overdue: 0, upcoming: 0, all: 0, lists: {}, priorities: { 1: 0, 2: 0, 3: 0, 4: 0 } };
   for (const t of state.tasks) {
     if (t.done) continue;
     counts.all++;
+    counts.priorities[t.priority]++;
     counts.lists[t.listId] = (counts.lists[t.listId] ?? 0) + 1;
     if (!t.due) continue;
     if (t.due <= today) counts.today++;
