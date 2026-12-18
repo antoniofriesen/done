@@ -531,7 +531,7 @@ button {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  margin: -8px 0 16px;
+  margin: 0 0 24px;
 }
 
 .pchip[data-p="1"] { --pc: var(--p1); }
@@ -588,7 +588,7 @@ button {
 /* ---------- Composer ---------- */
 
 .composer {
-  margin-bottom: 28px;
+  margin-bottom: 12px; /* the priority bar follows directly */
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface);
