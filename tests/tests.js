@@ -208,6 +208,56 @@ test('deleteList removes its tasks and never deletes the inbox', () => {
   eq(state.tasks.map((t) => t.title), ['B']);
 });
 
+// ---------- Today's focus ----------
+
+test('focus: at most 3 per day, done tasks count, completed tasks cannot be added', () => {
+  const state = S.createDefaultState();
+  const today = '2026-12-30';
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((title) => S.addTask(state, { title }));
+  ok([a, b, c].every((t) => S.setFocus(state, t.id, true, today)), 'first three added');
+  eq(S.setFocus(state, d.id, true, today), false, 'fourth refused');
+  S.toggleTask(state, a.id, { today });
+  eq(S.setFocus(state, d.id, true, today), false, 'a done task still takes its place');
+  eq(S.getFocus(state, today).map((t) => t.title), ['b', 'c', 'a'], 'open first, done last');
+  ok(S.setFocus(state, a.id, false, today) && S.setFocus(state, d.id, true, today), 'removing frees a place');
+  const e = S.addTask(state, { title: 'e' });
+  S.toggleTask(state, e.id, { today });
+  S.setFocus(state, b.id, false, today);
+  eq(S.setFocus(state, e.id, true, today), false, 'completed task cannot be picked');
+});
+
+test('focus empties at midnight; leftovers of the last focus day can be added back', () => {
+  const state = S.createDefaultState();
+  const [old, a, b, done] = ['old', 'a', 'b', 'done'].map((title) => S.addTask(state, { title }));
+  S.setFocus(state, old.id, true, '2026-12-20');
+  for (const t of [a, b, done]) S.setFocus(state, t.id, true, '2026-12-29');
+  S.toggleTask(state, done.id, { today: '2026-12-29' });
+  eq(S.getFocus(state, '2026-12-30'), [], 'new day starts empty');
+  const left = S.getLeftovers(state, '2026-12-30');
+  eq([left.day, left.tasks.map((t) => t.title)], ['2026-12-29', ['a', 'b']]);
+  eq(S.carryOver(state, '2026-12-30'), 2);
+  eq(S.getFocus(state, '2026-12-30').map((t) => t.title), ['a', 'b']);
+  eq(S.getLeftovers(state, '2026-12-31').tasks.map((t) => t.title), ['a', 'b'], 'latest day wins over older ones');
+});
+
+test('focus: a completed recurring task stays in the card, its next occurrence does not', () => {
+  const state = S.createDefaultState();
+  const t = S.addTask(state, { title: 'Gym', due: '2026-12-30' });
+  S.updateTask(state, t.id, { repeat: 'daily' });
+  S.setFocus(state, t.id, true, '2026-12-30');
+  const { next } = S.toggleTask(state, t.id, { today: '2026-12-30' });
+  eq([next.focus, S.getFocus(state, '2026-12-30').map((x) => [x.id, x.done])], [null, [[t.id, true]]]);
+});
+
+test('sanitizeState keeps a valid focus date and drops an invalid one', () => {
+  const clean = S.sanitizeState({
+    version: 2,
+    lists: [],
+    tasks: [{ id: 'a', title: 'A', focus: '2026-12-30' }, { id: 'b', title: 'B', focus: 'today' }, { id: 'c', title: 'C' }],
+  });
+  eq(clean.tasks.map((t) => t.focus), ['2026-12-30', null, null]);
+});
+
 // ---------- Views ----------
 
 test('today view separates overdue, sorts by priority and counts correctly', () => {
@@ -313,11 +363,37 @@ test('e2e: add, XSS-safe render, complete, undo, steps, persistence', async () =
   eq($('#content .task-title').textContent, payload, 'low view shows the first task');
   doc.querySelector('#smartNav button').click(); // back to Today
 
+  // Today's focus: pick tasks with the target button, the fourth is refused, completing stays in the card.
+  doc.querySelector('#smartNav li:nth-child(3) button').click(); // All
+  const card = $('#focusCard');
+  ok(card.textContent.includes('Pick 3 tasks'), 'empty card');
+  for (const title of ['two', 'three']) {
+    $('#newTitle').value = title;
+    $('#composer').requestSubmit();
+  }
+  const rowBtn = (title) =>
+    [...doc.querySelectorAll('#content .task')].find((li) => li.querySelector('.task-title').textContent === title).querySelector('.focus-btn');
+  for (const title of [payload, 'urgent one', 'two']) rowBtn(title).click();
+  eq(card.querySelectorAll('.task').length, 3, 'three in the card');
+  eq(rowBtn('three').getAttribute('aria-disabled'), 'true', 'fourth button disabled');
+  rowBtn('three').click();
+  ok($('#toast').textContent.includes('Finish or remove one first'), 'full message');
+  eq(card.querySelectorAll('.task').length, 3, 'still three');
+  [...card.querySelectorAll('.task')].find((li) => li.textContent.includes('two')).querySelector('.check').click();
+  await until(() => card.querySelector('.task.is-done'), 'completed task stays in the card');
+  ok(card.textContent.includes('1 of 3 done'), 'progress shown');
+  card.querySelector('.task:not(.is-done) .focus-btn').click();
+  eq(card.querySelectorAll('.task').length, 2, 'removed from the card');
+  await until(() => $('.toast-action'), 'undo toast');
+  $('.toast-action').click();
+  eq(card.querySelectorAll('.task').length, 3, 'undo puts it back');
+  doc.querySelector('#smartNav button').click(); // back to Today
+
   // Reload: data is still there.
   frame.contentWindow.location.reload();
   await wait(50);
   const doc2 = await until(() => frame.contentDocument?.querySelector('#content .task') && frame.contentDocument, 'reloaded');
-  eq(doc2.querySelector('.task-title').textContent, payload, 'persisted after reload');
+  eq(doc2.querySelector('#content .task-title').textContent, payload, 'persisted after reload');
   localStorage.removeItem(S.STORAGE_KEY);
 });
 

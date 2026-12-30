@@ -416,8 +416,35 @@ button {
 }
 
 .main-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "top" "composer" "pbar" "focus" "content";
   max-width: 720px;
   margin: 0 auto;
+}
+
+.topbar { grid-area: top; }
+.composer { grid-area: composer; }
+.priority-bar { grid-area: pbar; }
+.focus-card { grid-area: focus; }
+.content { grid-area: content; }
+
+/* Wide screens: "Today's focus" becomes a column next to the tasks and stays in view on scroll. */
+@media (min-width: 1200px) {
+  .main-inner {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "top focus" "composer focus" "pbar focus" "content focus";
+    column-gap: 32px;
+    max-width: 1052px;
+  }
+
+  .focus-card {
+    position: sticky;
+    top: 44px;
+    align-self: start;
+    margin: 0;
+  }
 }
 
 /* ---------- Top bar ---------- */
@@ -878,6 +905,134 @@ button {
 
 .task.is-new {
   animation: slide-in 0.35s var(--ease);
+}
+
+/* ---------- Today's focus ---------- */
+
+.focus-card {
+  margin: 0 0 24px;
+  padding: 16px 12px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 13%, var(--surface)), var(--surface) 75%);
+  box-shadow: 0 12px 32px -16px color-mix(in srgb, var(--accent) 50%, transparent), var(--shadow-sm);
+}
+
+.focus-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px 10px;
+}
+
+.focus-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #6d66f5, #9b5cf6);
+  color: #fff;
+  box-shadow: 0 4px 10px -3px rgb(91 84 232 / 0.55);
+}
+
+.focus-mark .icon {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2.2;
+}
+
+.focus-heading {
+  min-width: 0;
+}
+
+.focus-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.focus-sub {
+  margin: 1px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.focus-card .task {
+  padding: 9px 6px 9px 8px;
+}
+
+.focus-hint {
+  margin: 6px 4px 2px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.focus-hint.is-win {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.icon-inline {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  color: var(--accent-text);
+}
+
+.focus-leftover {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 4px 4px 4px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.focus-leftover .btn {
+  color: var(--accent-text);
+}
+
+/* Focus toggle on each task: shown on hover on desktop, always when picked or on touch screens. */
+.focus-btn {
+  margin: -3px -4px 0 0;
+  color: var(--text-3);
+  opacity: 0;
+}
+
+.task:hover .focus-btn,
+.task:focus-within .focus-btn,
+.focus-btn[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.focus-btn[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.focus-btn[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.task:hover .focus-btn[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+.btn-focus[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.btn-focus[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* ---------- Empty state ---------- */
@@ -1444,14 +1599,24 @@ textarea.input {
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 
-  .step .icon-btn {
+  .step .icon-btn,
+  .focus-btn {
     opacity: 1;
+  }
+
+  .focus-btn[aria-disabled="true"] {
+    opacity: 0.45;
   }
 }
 
 @media (hover: none) {
-  .step .icon-btn {
+  .step .icon-btn,
+  .focus-btn {
     opacity: 1;
+  }
+
+  .focus-btn[aria-disabled="true"] {
+    opacity: 0.45;
   }
 
   .task:hover {

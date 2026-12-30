@@ -38,6 +38,7 @@
     <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></symbol>
     <symbol id="i-steps" viewBox="0 0 24 24"><path d="M3.5 6.5L5 8l3-3M3.5 13.5L5 15l3-3M11 7h10M11 14h10M11 20h10"/></symbol>
     <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4.5 2 4.5H5"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -126,6 +127,8 @@
 
         <nav class="priority-bar" id="priorityBar" aria-label="Priorities"></nav>
 
+        <aside class="focus-card" id="focusCard" aria-labelledby="focusTitle"></aside>
+
         <div id="content" class="content"></div>
       </div>
     </main>
@@ -191,6 +194,10 @@
     <div class="sheet-footer">
       <button class="btn btn-danger" id="dlgDelete" type="button">
         <svg class="icon"><use href="#i-trash"/></svg>Delete
+      </button>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-focus" id="dlgFocus" type="button" aria-pressed="false">
+        <svg class="icon"><use href="#i-target"/></svg><span>Add to focus</span>
       </button>
       <button class="btn btn-primary" type="button" data-close>Done</button>
     </div>

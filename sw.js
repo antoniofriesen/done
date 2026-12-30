@@ -3,7 +3,7 @@
 // fetch a fresh copy in the background. A new deploy is therefore visible on the second load.
 // Only the app's own files are cached; task data lives in localStorage, never here.
 
-const CACHE = 'done-v2';
+const CACHE = 'done-v3';
 const ASSETS = [
   './',
   './index.html',

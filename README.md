@@ -8,6 +8,7 @@ Works offline and can be installed on a phone or a laptop (PWA).
 - Smart views: **Today** (today and overdue), **Upcoming** (grouped by day), **All**, **Completed**
 - Custom lists with colors
 - Due dates, priorities (low / medium / high / urgent, with a priority bar that shows one priority across all lists), recurring tasks (daily, weekdays, weekly, monthly, yearly)
+- Today's focus: pick up to 3 tasks to finish today (target button on a task). Unfinished ones leave the card at midnight and can be added back the next day with one tap
 - Steps (a checklist inside a task) and notes
 - Search across titles, notes and steps
 - Undo for completing and deleting

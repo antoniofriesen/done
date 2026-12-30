@@ -17,6 +17,8 @@ export const PRIORITIES = [1, 2, 3, 4]; // low, medium, high, urgent
 export const DEFAULT_PRIORITY = 1;
 const validPriority = (p) => (PRIORITIES.includes(p) ? p : DEFAULT_PRIORITY);
 export const INBOX_ID = 'inbox';
+// "Today's focus": at most this many tasks are picked per day (done ones count too).
+export const FOCUS_LIMIT = 3;
 export const LIMITS = { lists: 200, tasks: 10000, steps: 100, id: 64, title: 500, listName: 60, notes: 5000, stepTitle: 200 };
 
 const SMART_VIEWS = ['today', 'upcoming', 'all', 'done'];
@@ -97,6 +99,8 @@ export function sanitizeState(input) {
       priority: validPriority(raw.priority),
       due: isValidISO(raw.due) ? raw.due : null,
       repeat: REPEATS.includes(raw.repeat) ? raw.repeat : null,
+      // The day the task was picked for "Today's focus". Optional field: older app versions drop it.
+      focus: isValidISO(raw.focus) ? raw.focus : null,
       listId: listIds.has(raw.listId) ? raw.listId : INBOX_ID,
       steps: sanitizeSteps(raw.steps),
       createdAt: timestamp(raw.createdAt) ?? Date.now(),
@@ -184,6 +188,7 @@ export function addTask(state, { title, listId = INBOX_ID, due = null, priority 
     priority: validPriority(priority),
     due: isValidISO(due) ? due : null,
     repeat: null,
+    focus: null,
     listId: listExists(state, listId) ? listId : INBOX_ID,
     steps: [],
     createdAt: now,
@@ -232,6 +237,7 @@ export function toggleTask(state, id, { now = Date.now(), today = todayISO() } =
       completedAt: null,
       createdAt: now,
       due,
+      focus: null, // the next occurrence is a new task: it has to be picked again
       steps: task.steps.map((s) => ({ ...s, id: uid(), done: false })),
     };
     task.repeat = null;
@@ -250,6 +256,46 @@ export function clearCompleted(state) {
   const before = state.tasks.length;
   state.tasks = state.tasks.filter((t) => !t.done);
   return before - state.tasks.length;
+}
+
+// ---------- Today's focus ----------
+// A task belongs to the focus of the day stored in task.focus. It is in the card only while
+// that day is today, so unfinished tasks leave the card at midnight without any cleanup.
+
+const byFocusOrder = (a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : a.done ? a.completedAt - b.completedAt : byActive(a, b));
+
+export function getFocus(state, today = todayISO()) {
+  return state.tasks.filter((t) => t.focus === today).sort(byFocusOrder);
+}
+
+// Adds an open task to today's focus or removes it. Returns false when nothing changed
+// (unknown task, a completed task to add, or the focus is already full).
+export function setFocus(state, id, on, today = todayISO()) {
+  const task = findTask(state, id);
+  if (!task) return false;
+  if (!on) {
+    if (task.focus !== today) return false;
+    task.focus = null;
+    return true;
+  }
+  if (task.done || task.focus === today || getFocus(state, today).length >= FOCUS_LIMIT) return false;
+  task.focus = today;
+  return true;
+}
+
+// Open tasks from the most recent earlier focus day, offered to be added back.
+export function getLeftovers(state, today = todayISO()) {
+  const open = state.tasks.filter((t) => !t.done && t.focus && t.focus < today);
+  if (!open.length) return { day: null, tasks: [] };
+  const day = open.reduce((max, t) => (t.focus > max ? t.focus : max), open[0].focus);
+  return { day, tasks: open.filter((t) => t.focus === day).sort(byActive) };
+}
+
+// Puts the leftovers back into today's focus, as many as there is room for. Returns the count.
+export function carryOver(state, today = todayISO()) {
+  let added = 0;
+  for (const t of getLeftovers(state, today).tasks) if (setFocus(state, t.id, true, today)) added++;
+  return added;
 }
 
 // ---------- Steps (checklist inside a task) ----------

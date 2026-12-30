@@ -66,8 +66,8 @@ const els = Object.fromEntries(
   [
     'app', 'sidebar', 'scrim', 'menuBtn', 'smartNav', 'listNav', 'priorityBar', 'addListBtn', 'themeBtn', 'exportBtn',
     'importBtn', 'importFile', 'backupInfo', 'viewTitle', 'viewSubtitle', 'viewActions', 'search', 'composer',
-    'newTitle', 'newDue', 'newPriority', 'newList', 'content', 'toast', 'taskDialog', 'dlgCheck', 'dlgTitle',
-    'dlgDue', 'dlgRepeat', 'dlgList', 'dlgPriority', 'dlgSteps', 'dlgStepNew', 'dlgNotes', 'dlgMeta', 'dlgDelete',
+    'newTitle', 'newDue', 'newPriority', 'newList', 'focusCard', 'content', 'toast', 'taskDialog', 'dlgCheck', 'dlgTitle',
+    'dlgDue', 'dlgRepeat', 'dlgList', 'dlgPriority', 'dlgSteps', 'dlgStepNew', 'dlgNotes', 'dlgMeta', 'dlgFocus', 'dlgDelete',
     'listDialog', 'listDialogTitle', 'listName', 'listColors', 'listDelete', 'listSave',
   ].map((id) => [id, byId(id)]),
 );
@@ -107,6 +107,7 @@ function render() {
   const counts = S.getCounts(state, today);
   renderNav(counts);
   renderPriorityBar(counts);
+  renderFocus(today);
   const count = renderContent(today);
   renderHeader(today, count);
   renderSidebarFooter();
@@ -290,7 +291,109 @@ function taskItem(task, { today, showList }) {
   );
 
   li.append(check, body);
+  const focusBtn = focusButton(task, today);
+  if (focusBtn) li.append(focusBtn);
   return li;
+}
+
+// ---------- Today's focus ----------
+
+const FOCUS_FULL = `Your ${S.FOCUS_LIMIT} are set. Finish or remove one first.`;
+
+// Focus state of a task for its buttons: 'in' (in today's focus), 'add', 'full', or null (no button).
+function focusState(task, today) {
+  if (task.focus === today) return 'in';
+  if (task.done) return null;
+  return S.getFocus(state, today).length >= S.FOCUS_LIMIT ? 'full' : 'add';
+}
+
+function focusButton(task, today) {
+  const st = focusState(task, today);
+  if (!st) return null;
+  const label = st === 'in' ? 'Remove from today’s focus' : st === 'full' ? 'Today’s focus is full' : 'Add to today’s focus';
+  return h(
+    'button',
+    {
+      class: 'icon-btn icon-btn-sm focus-btn',
+      type: 'button',
+      'aria-pressed': String(st === 'in'),
+      'aria-disabled': st === 'full' ? 'true' : null,
+      'aria-label': `${label}: ${task.title}`,
+      title: label,
+      onclick: () => toggleFocus(task.id),
+    },
+    icon('target'),
+  );
+}
+
+function toggleFocus(id) {
+  const task = S.findTask(state, id);
+  if (!task) return;
+  const today = todayISO();
+  if (task.focus === today) {
+    withUndo('Removed from today’s focus', () => S.setFocus(state, id, false, today));
+  } else if (S.setFocus(state, id, true, today)) {
+    commit();
+  } else if (!task.done) {
+    toast(FOCUS_FULL);
+  }
+  syncTaskDialog();
+}
+
+function renderFocus(today) {
+  const tasks = S.getFocus(state, today);
+  const doneCount = tasks.filter((t) => t.done).length;
+  const ctx = { today, showList: state.lists.length > 1 };
+  const free = S.FOCUS_LIMIT - tasks.length;
+
+  let footer = null;
+  if (tasks.length && doneCount === tasks.length && !free) {
+    footer = h('p', { class: 'focus-hint is-win' }, 'All three done. Great work!');
+  } else if (!tasks.length) {
+    const left = S.getLeftovers(state, today);
+    footer = h(
+      'div',
+      { class: 'focus-empty' },
+      h('p', { class: 'focus-hint' }, 'Tap ', icon('target', 'icon icon-inline'), ' on a task to pick it for today.'),
+      left.tasks.length
+        ? h(
+            'p',
+            { class: 'focus-leftover' },
+            `${plural(left.tasks.length, 'task', 'tasks')} left from ${dueLabel(left.day, today).toLowerCase()}`,
+            h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: carryOver }, 'Add back'),
+          )
+        : null,
+    );
+  } else if (free) {
+    footer = h('p', { class: 'focus-hint' }, `Room for ${free} more.`);
+  }
+
+  // replaceChildren would turn null into the text "null", so empty parts are filtered out.
+  const parts = [
+    h(
+      'header',
+      { class: 'focus-header' },
+      h('span', { class: 'focus-mark' }, icon('target')),
+      h(
+        'div',
+        { class: 'focus-heading' },
+        h('h2', { class: 'focus-title', id: 'focusTitle' }, 'Today’s focus'),
+        h('p', { class: 'focus-sub' }, tasks.length ? `${doneCount} of ${tasks.length} done` : `Pick ${S.FOCUS_LIMIT} tasks to finish today`),
+      ),
+    ),
+    tasks.length ? h('ul', { class: 'task-list' }, tasks.map((t) => taskItem(t, ctx))) : null,
+    footer,
+  ];
+  els.focusCard.replaceChildren(...parts.filter(Boolean));
+}
+
+function carryOver() {
+  const today = todayISO();
+  let added = 0;
+  withUndo('Added back to today’s focus', () => {
+    added = S.carryOver(state, today);
+  });
+  if (!added) toast(FOCUS_FULL);
 }
 
 function onToggle(task, li) {
@@ -307,7 +410,9 @@ function onToggle(task, li) {
     const result = S.toggleTask(state, task.id);
     if (!result) return render();
     commit();
-    const message = result.next ? `Completed. Next: ${dueLabel(result.next.due)}` : 'Task completed';
+    const focus = S.getFocus(state);
+    const focusDone = task.focus === todayISO() && focus.length === S.FOCUS_LIMIT && focus.every((t) => t.done);
+    const message = focusDone ? 'All three done. Great work!' : result.next ? `Completed. Next: ${dueLabel(result.next.due)}` : 'Task completed';
     toast(message, { label: 'Undo', run: () => restore(snapshot) });
   }, COMPLETE_ANIMATION_MS);
 }
@@ -436,10 +541,20 @@ function fillTaskDialog(task) {
   for (const radio of els.dlgPriority.querySelectorAll('input')) radio.checked = Number(radio.value) === task.priority;
   els.taskDialog.dataset.priority = String(task.priority);
   setCheck(els.dlgCheck, task.done);
+  fillFocusButton(task);
   renderSteps(task);
   const created = `Created ${daysAgoLabel(task.createdAt)}`;
   els.dlgMeta.textContent = task.done ? `${created} · Completed ${daysAgoLabel(task.completedAt)}` : created;
   autosize(els.dlgTitle);
+}
+
+function fillFocusButton(task) {
+  const st = focusState(task, todayISO());
+  els.dlgFocus.hidden = !st;
+  els.dlgFocus.setAttribute('aria-pressed', String(st === 'in'));
+  els.dlgFocus.setAttribute('aria-disabled', String(st === 'full'));
+  els.dlgFocus.querySelector('span').textContent = st === 'in' ? 'In focus' : 'Add to focus';
+  els.dlgFocus.title = st === 'in' ? 'Remove from today’s focus' : st === 'full' ? 'Today’s focus is full' : 'Add to today’s focus';
 }
 
 // Re-reads the open task after undo or a change in another tab; closes the dialog if it is gone.
@@ -550,6 +665,10 @@ els.dlgStepNew.addEventListener('keydown', (e) => {
   els.dlgStepNew.value = '';
   commit();
   renderSteps(task);
+});
+
+els.dlgFocus.addEventListener('click', () => {
+  if (editingTaskId) toggleFocus(editingTaskId);
 });
 
 els.dlgDelete.addEventListener('click', () => {
